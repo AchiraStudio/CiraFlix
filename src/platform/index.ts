@@ -70,10 +70,27 @@ export function watchMaximized(onChange: (maximized: boolean) => void): () => vo
 
 export const hasNativeShell = isTauri()
 
+/** Why a TMDB request failed, as the native side reports it. */
+export interface TmdbFailure {
+  kind: 'no-token' | 'vault' | 'rejected' | 'not-found' | 'server' | 'offline' | 'invalid' | 'unavailable'
+  message: string
+  retry: boolean
+}
+
+const noShell: TmdbFailure = { kind: 'unavailable', message: 'Browsing works in the installed app.', retry: false }
+
 /** The token is stored and used by the native side and never comes back here. */
 export const tmdb = {
-  hasToken: () => invoke<boolean>('tmdb_has_token'),
+  get: <T>(path: string, query: Record<string, string>) =>
+    isTauri() ? invoke<T>('tmdb_get', { path, query }) : Promise.reject<T>(noShell),
+  status: () => invoke<{ ownToken: boolean; builtIn: boolean }>('tmdb_status'),
   saveToken: (token: string) => invoke<void>('tmdb_save_token', { token }),
   verify: () => invoke<void>('tmdb_verify_token'),
   removeToken: () => invoke<void>('tmdb_remove_token'),
+}
+
+/** Makes the desktop window follow the player into and out of full screen. */
+export function setWindowFullscreen(fullscreen: boolean): void {
+  if (!hasTitleBar) return
+  getCurrentWindow().setFullscreen(fullscreen).catch(report('change full screen'))
 }

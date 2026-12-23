@@ -44,8 +44,14 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: src-tauri
       - run: node scripts/release.mjs config ${{ needs.prepare.outputs.version }}
+      - name: Require the TMDB token
+        shell: bash
+        run: test -n "$CIRAFLIX_TMDB_TOKEN"
+        env:
+          CIRAFLIX_TMDB_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
       - run: npx tauri build --config src-tauri/tauri.release.conf.json
         env:
+          CIRAFLIX_TMDB_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - name: Collect the installer
@@ -80,7 +86,14 @@ jobs:
       # The Android project is generated fresh, so there is nothing to keep in sync in git.
       - run: npx tauri android init --ci
       - run: cp -r src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
+      - name: Require the TMDB token
+        shell: bash
+        run: test -n "$CIRAFLIX_TMDB_TOKEN"
+        env:
+          CIRAFLIX_TMDB_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
       - run: npx tauri android build --apk --target aarch64 armv7 --config src-tauri/tauri.release.conf.json
+        env:
+          CIRAFLIX_TMDB_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
       - name: Sign the APK
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

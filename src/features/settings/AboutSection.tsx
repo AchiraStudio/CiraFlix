@@ -59,6 +59,9 @@ export function AboutSection() {
         )}
       </SettingsRow>
       <UpdateRow />
+      <SettingsRow label="Film and series data" hint="This product uses the TMDB API but is not endorsed or certified by TMDB.">
+        <span className="text-sm font-semibold text-ink-2">themoviedb.org</span>
+      </SettingsRow>
     </SettingsSection>
   )
 }

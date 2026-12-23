@@ -2,22 +2,27 @@
 
 Movie and series app for Windows and Android. Tauri 2, Rust, React, TypeScript.
 
-The current build has the shell, themes, automatic updates and the two streaming sources. There is no catalogue yet, so the only thing to play is the test film in Settings; see [plan.md](plan.md).
+Browse and search films, series and people from TMDB, watch through two streaming sources, and pick up where you stopped. Watchlist and recommendations are still to come; see [plan.md](plan.md).
 
 **Download:** [Windows installer](https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-windows-x64-setup.exe) · [Android APK](https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-android.apk) · [Website](https://achirastudio.github.io/CiraFlix/)
 
 ## Streaming sources
 
-VidRift and CineLite are third-party embedded players. Pick the default in **Settings**, where **Test** plays a sample film.
+VidRift and CineLite are third-party embedded players. Pick the default in **Settings**, or switch from the player.
 
 - **Both open ad pop-ups** when you click in the player. VidRift will not play if they are blocked, so the app allows them.
 - A source may not carry a title. Switch source from the player.
+- Keyboard shortcuts work with VidRift once you have clicked inside the player: `K` or space, arrow keys. `F` full screen, `N` next episode, `Esc` back.
 - Neither states that its content is licensed. Check what applies where you are.
 - Playback has been tested on Windows only.
 
-## TMDB token
+## TMDB
 
-Browsing and search (coming next) use [TMDB](https://www.themoviedb.org/). Create a free account, copy the **API Read Access Token** from its API settings and save it under **Settings, Movie database**. It is stored in Windows Credential Manager or under the Android Keystore, and used only by the app's native side. No token is included in the app or this repository.
+Film and series information comes from [TMDB](https://www.themoviedb.org/). Released builds include a read token, so there is nothing to set up. You can use your own instead under **Settings, Movie database**; it is stored in Windows Credential Manager or under the Android Keystore.
+
+The included token is not in this repository. It is added at build time and scrambled in the binary, which stops casual reading but not a determined person.
+
+To include a token in your own build, set `CIRAFLIX_TMDB_TOKEN` to a TMDB API Read Access Token before building. Without it the app asks for one in Settings.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
@@ -33,8 +38,9 @@ Repository secrets used by the workflow:
 | --- | --- |
 | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Signs desktop updates |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` | Signs the APK (PKCS12, alias `ciraflix`) |
+| `TMDB_READ_TOKEN` | The TMDB token built into releases |
 
-**Back these keys up.** Installed apps only accept updates signed with them.
+**Back the signing keys up.** Installed apps only accept updates signed with them.
 
 ## How updates work
 

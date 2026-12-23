@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.webkit.WebView
 import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -57,6 +58,11 @@ private class Release(val version: String, val notes: String, val url: String, v
 
 @TauriPlugin
 class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
+
+    override fun load(webView: WebView) {
+        // Posted so it runs after Tauri has installed its own client, which this one wraps.
+        webView.post { PlayerWebChromeClient.install(activity, webView) }
+    }
 
     @Command
     fun check(invoke: Invoke) = inBackground(invoke) {

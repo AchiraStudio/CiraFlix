@@ -23,7 +23,10 @@ pub fn run() {
             // The window is built here rather than from config so that it can
             // be given a pop-up handler.
             let config = app.config().app.windows[0].clone();
-            let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            // Clipboard access lets the right-click menu's Paste work. Player
+            // frames can't use it: they aren't granted `clipboard-read`.
+            let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .enable_clipboard_access();
 
             #[cfg(desktop)]
             let window = window.on_new_window(|url, _| {
@@ -41,7 +44,8 @@ pub fn run() {
             commands::app_info,
             update::update_check,
             update::update_install,
-            tmdb::tmdb_has_token,
+            tmdb::tmdb_get,
+            tmdb::tmdb_status,
             tmdb::tmdb_save_token,
             tmdb::tmdb_verify_token,
             tmdb::tmdb_remove_token

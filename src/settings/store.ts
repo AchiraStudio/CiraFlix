@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from './schema'
 
 interface SettingsStore extends Settings {
   update: (patch: Partial<Settings>) => void
-  reset: () => void
+  resetAppearance: () => void
 }
 
 // localStorage for now; settings move into SQLite with the rest of persistence in M5.
@@ -13,8 +13,10 @@ export const useSettings = create<SettingsStore>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       update: (patch) => set(patch),
-      // Appearance only: the chosen source is kept.
-      reset: () => set((current) => ({ ...DEFAULT_SETTINGS, source: current.source })),
+      resetAppearance: () => {
+        const { theme, lead, motion, glass, pinNav } = DEFAULT_SETTINGS
+        set({ theme, lead, motion, glass, pinNav })
+      },
     }),
     {
       name: 'ciraflix.settings',

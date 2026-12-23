@@ -43,6 +43,7 @@ export function FloatingNav() {
         className="glass flex gap-1 rounded-bar p-1.5 shadow-float"
       >
         {DESTINATIONS.map(({ path, label, icon: Icon }, index) => {
+          // Title and person pages belong to whichever tab they were opened from.
           const active = pathname === path
           return (
             <motion.button
@@ -51,7 +52,7 @@ export function FloatingNav() {
               type="button"
               aria-label={label}
               aria-current={active ? 'page' : undefined}
-              title={`${label} (Ctrl+${index + 1})`}
+              data-tip={`${label} (Ctrl+${index + 1})`}
               onClick={() => goTo(path)}
               whileTap={{ scale: 0.92 }}
               className={`relative flex h-12 min-w-12 items-center justify-center gap-2 rounded-[18px] px-3 text-[15px] font-semibold transition-colors ${active ? 'text-accent-ink' : 'text-ink-2 hover:text-ink'}`}

@@ -1,37 +1,85 @@
+import { ErrorNote } from '../../components/media/ErrorNote'
+import { ListShelf } from '../../components/media/ListShelf'
 import { BrandMark } from '../../components/ui/BrandMark'
-import { Button } from '../../components/ui/Button'
-import { useTabNavigation } from '../../components/navigation/useTabNavigation'
+import { today, toCards } from '../../metadata/normalize'
+import { useList } from '../../metadata/queries'
 import { hasTitleBar } from '../../platform'
+import { ContinueShelf } from './ContinueShelf'
+import { Hero } from './Hero'
+
+const GENRES = [
+  { id: '28', name: 'Action' },
+  { id: '35', name: 'Comedy' },
+  { id: '16', name: 'Animation' },
+  { id: '878', name: 'Science fiction' },
+  { id: '27', name: 'Horror' },
+]
 
 export function HomePage() {
-  const goTo = useTabNavigation()
+  const trending = useList('trending/all/day')
+  const featured = toCards(trending.data?.results)
+    .filter((card) => card.type !== 'person' && card.backdrop && card.overview)
+    .slice(0, 6)
+  const now = today()
+
   return (
     <>
-      {!hasTitleBar && (
-        <div className="mb-6 flex items-center gap-2.5">
-          <BrandMark />
-          <span className="text-xl font-bold tracking-tight">CiraFlix</span>
-        </div>
+      {featured.length ? (
+        <Hero cards={featured} />
+      ) : (
+        <>
+          {!hasTitleBar && (
+            <div className="mb-6 flex items-center gap-2.5">
+              <BrandMark />
+              <span className="text-xl font-bold tracking-tight">CiraFlix</span>
+            </div>
+          )}
+          {trending.error ? (
+            <ErrorNote error={trending.error} onRetry={() => void trending.refetch()} />
+          ) : (
+            <div className="skeleton bleed min-h-[min(72vh,40rem)]" />
+          )}
+        </>
       )}
 
-      {/* The stage the hero banner takes over in M3. */}
-      <section className="relative flex min-h-[min(60vh,32rem)] flex-col justify-end overflow-hidden rounded-surface border border-line bg-raised p-6 sm:p-10">
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(120%_100%_at_100%_0%,color-mix(in_srgb,var(--sky)_38%,transparent),transparent_60%),radial-gradient(80%_80%_at_70%_100%,color-mix(in_srgb,var(--tangerine)_26%,transparent),transparent_65%)]"
-        />
-        <BrandMark className="absolute -top-10 -right-10 size-64 opacity-25 sm:size-96" />
-        <div className="relative max-w-xl">
-          <h1 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">Nothing to watch here yet</h1>
-          <p className="mt-4 text-base leading-relaxed text-ink-2 sm:text-lg">
-            The film and series catalogue is not connected. The featured banner, trending rows and Continue Watching appear here
-            once it is.
-          </p>
-          <Button className="mt-6" onClick={() => goTo('/settings')}>
-            Set up appearance
-          </Button>
-        </div>
-      </section>
+      <ContinueShelf />
+
+      {/* Without TMDB every row would repeat the same error. */}
+      {!trending.error && (
+        <>
+          <ListShelf title="Trending movies" path="trending/movie/week" type="movie" />
+          <ListShelf title="Trending series" path="trending/tv/week" type="tv" />
+          <ListShelf title="In cinemas" path="movie/now_playing" type="movie" to="/discover?view=now_playing" />
+          <ListShelf title="Popular movies" path="movie/popular" type="movie" to="/discover" />
+          <ListShelf title="Popular series" path="tv/popular" type="tv" to="/discover?type=tv" />
+          <ListShelf
+            title="Recently released"
+            path="discover/movie"
+            query={{ sort_by: 'primary_release_date.desc', 'primary_release_date.lte': now, 'vote_count.gte': '40' }}
+            type="movie"
+          />
+          <ListShelf
+            title="Coming soon"
+            path="movie/upcoming"
+            type="movie"
+            to="/discover?view=upcoming"
+            filter={(card) => card.date > now}
+          />
+          <ListShelf title="Top rated movies" path="movie/top_rated" type="movie" to="/discover?view=top_rated" />
+          <ListShelf title="Top rated series" path="tv/top_rated" type="tv" to="/discover?view=top_rated&type=tv" />
+          <ListShelf title="Popular people" path="person/popular" type="person" to="/discover?view=people" />
+          {GENRES.map((genre) => (
+            <ListShelf
+              key={genre.id}
+              title={genre.name}
+              path="discover/movie"
+              query={{ with_genres: genre.id }}
+              type="movie"
+              to={`/discover?genres=${genre.id}`}
+            />
+          ))}
+        </>
+      )}
     </>
   )
 }

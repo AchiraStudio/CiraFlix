@@ -9,8 +9,8 @@ Last updated: 2026-12-23
 | M1 Foundation | Done on Windows. Android project not generated yet (see [Android](#android)). |
 | Releases and auto-update (added before M2) | Built. See [Releases](#releases-and-auto-update). |
 | M2 Streaming providers | Done on Windows. Neither player has been tried on Android. |
-| M3 TMDB and discovery | Not started |
-| M4 Playback | Not started |
+| M3 TMDB and discovery | Done on Windows |
+| M4 Playback | Done on Windows. Android parts are built but untested on a device. |
 | M5 Personalization | Not started |
 | M6 Polish | Not started |
 
@@ -62,10 +62,10 @@ Consequence: a fully custom CiraFlix player is possible with VidRift. With CineL
 
 | Risk | Detail | When to resolve |
 | --- | --- | --- |
-| Android playback | Untested. Android WebView handles `window.open` differently: a pop-up may load over the player or the app, and VidRift's probe may fail. The navigation guard is desktop only. | Before calling Android supported |
+| Android playback | Untested on a device. `PlayerWebChromeClient.kt` opens player pop-ups in their own closable window (without it VidRift says "Remove sandboxing to enable playback") and gives video real full screen. The navigation guard is desktop only. | Before calling Android supported |
 | Ads | Pop-up ads come from third-party ad networks and can be unsavoury. CineLite honours `ads=0` only for its own sites and `localhost`; it is not spoofed. | Accepted: the price of these sources |
 | No sandbox | VidRift refuses to play inside a sandboxed iframe, so ad scripts cannot be restricted that way. | Accepted |
-| IPC exposure on Android | Tauri cannot tell iframe requests from the window's own on Android, so a frame there may be able to call app commands, including removing or replacing the saved TMDB token. No command returns it. | M4, test from inside a frame on a device |
+| IPC exposure on Android | Current WebViews report the sender's origin, so Tauri refuses frames. Very old ones do not, and there a frame may be able to call app commands. No command returns a token. | Test from inside a frame on a device |
 | Health checks | "Reachable" means the server answers, not that a title will play. | Accepted |
 | Legal and distribution | Neither document states that the sources are licensed. Distributing the app could carry copyright liability, and Google Play would likely reject it. | Owner's decision |
 
@@ -73,7 +73,7 @@ Consequence: a fully custom CiraFlix player is possible with VidRift. With CineL
 
 - **Trending searches:** TMDB has no such endpoint. Show trending titles instead.
 - **Recently Added:** TMDB has no "added to source" feed, and neither source lists its catalogue. Use recent release date, labelled as such.
-- **TMDB key:** each install needs its own (free) TMDB API read token, entered in Settings. Anything built into a public installer can be extracted, encrypted or not, so none is. CineLite's script bundle contains a key; it is not ours and will not be used. TMDB also requires attribution in the About screen.
+- **TMDB key:** the app ships with the project's read token so nobody has to set one up (owner's decision). It comes from the `TMDB_READ_TOKEN` repository secret at build time, is never in the source, and is scrambled in the binary. That is obfuscation: a determined person can still recover it. The fix is a small proxy server that holds the key, so it never ships. A user can use their own token instead. CineLite's script bundle contains a key; it is not ours and is not used. TMDB requires attribution, shown in About.
 
 ## Architecture
 
@@ -87,7 +87,8 @@ src/
   stores/ hooks/                                        (M1)
   providers/    vidrift, cinelite, registry             (M2)
   features/player/  the player screen                   (M2, grows in M4)
-  metadata/     TMDB client and query hooks             (M3)
+  metadata/     TMDB types, shaping and query hooks     (M3)
+  playback/     watch progress and episode order        (M4)
   database/ recommendations/                            (M5)
 src-tauri/      commands, window guards, token vault, TMDB; later SQLite
 ```
@@ -96,19 +97,23 @@ Folders are created when they get real code.
 
 ### Provider interface
 
-`src/providers/types.ts`: a provider builds the embed address for a title and turns the page's messages into `progress`, `unplayable` or `exit`. A message is accepted only from the player's own frame and origin. Controls (play, pause, seek) join the interface in M4, for the source that supports them.
+`src/providers/types.ts`: a provider builds the embed address for a title, lists the messages to send once the page loads, turns the page's messages into player events, and, if it can be driven from outside, offers controls. A message is accepted only from the player's own frame and origin.
 
 To add a source: implement `Provider`, list it in `providers/index.ts` and add its origin to `frame-src` and `connect-src`. A test fails if the CSP is missing one.
 
 ### Decisions
 
 - **react-router** for navigation. Its history integration is what makes Android's back button work. Tabs replace each other, so back goes tab, then Home, then exit.
-- **Settings in `localStorage`** for now, with per-field validation. They move to SQLite in M5.
-- **Libraries are added when used.** TanStack Query arrives in M3, SQLite in M5.
-- **TMDB requests go through Rust**, so the token never reaches the web layer and caching lives in one place.
-- **The token is kept by the OS:** Windows Credential Manager, or AES-GCM under an Android Keystore key.
+- **Settings, watch progress and search history in `localStorage`** for now, each validated on load. They move to SQLite in M5.
+- **TMDB requests go through Rust**, which holds the token and only forwards a fixed set of read paths. TanStack Query caches the answers in the web layer.
+- **A user's own token is kept by the OS:** Windows Credential Manager, or AES-GCM under an Android Keystore key.
 - **Source status is checked from the webview**, the same network path the player uses.
-- **CSP is closed** except for the two player origins. Image hosts are added in M3.
+- **CSP is closed** except for the two players, TMDB images and YouTube trailers.
+- **Every control does something.** Watchlist buttons and "Because you watched" rows wait for M5 rather than appearing empty.
+
+### Player controls
+
+The player screen offers only what the active source can do. With VidRift: play/pause and seek from the keyboard (after one click inside the player), audio track, resume, next episode with its countdown. With CineLite: resume and progress; its own controls do the rest. Timeline, volume, speed, subtitles and picture-in-picture are the players' own controls.
 
 ## Milestones
 
@@ -120,28 +125,32 @@ To add a source: implement `Provider`, list it in `providers/index.ts` and add i
 - [x] Shared components, error boundary, toasts
 - [x] Floating navigation: auto-hide, mouse / swipe / keyboard reveal, pin option
 - [x] Back navigation, `Ctrl+1..5` shortcuts
-- [x] Type check, lint, 13 frontend tests, 3 Rust tests, Clippy
 - [ ] Android: run `scripts/setup-android.ps1`, then build and test on a device
 
 ### M2 Providers (done on Windows)
 
 - [x] Live-test both embeds inside the app
-- [x] Provider interface, VidRift and CineLite implementations, unit tests for URLs and event parsing
+- [x] Provider interface, VidRift and CineLite implementations
 - [x] Settings: default source, server status, check again, test playback
-- [x] Player screen: switch source, reload, messages for "no copy" and "nothing has played"
-- [x] TMDB token entry, verification and secure storage (brought forward from M3)
+- [x] TMDB token verification and secure storage
 - [ ] Try both players on a real Android device
 
-### M3 TMDB and discovery
+### M3 TMDB and discovery (done)
 
-- [ ] Rust TMDB client, caching, pagination; API notes are in the local `tmdb.md`
-- [ ] Home hero and rows, Discover with TMDB filters, Search, details, seasons, people
+- [x] Rust TMDB client with a built-in token; API notes are in the local `tmdb.md`
+- [x] Home: rotating hero, Continue watching, trending, popular, top rated, new, upcoming, genre and people rows
+- [x] Discover: views and filters kept in the address, infinite grid
+- [x] Search: films, series and people, recent searches, trending
+- [x] Title pages with seasons, episodes, cast, crew, trailer, recommendations; person pages with filmography
+- [x] Themed dropdowns, right-click menu, tooltips, dialogs, scrollbars and form elements
 
-### M4 Playback
+### M4 Playback (done on Windows)
 
-- [ ] Resume, next episode, VidRift controls, fullscreen, offline state
-- [ ] Offer the other source when a title has no copy
-- [ ] Android pop-up and IPC hardening
+- [x] Resume and progress for both sources, Continue watching
+- [x] Next and previous episode, episode panel, automatic next episode
+- [x] Full screen, keyboard shortcuts, offline notice, offer of the other source
+- [x] Playback settings: quality, subtitles, audio, autoplay, auto next, resume, skip intro
+- [x] Android pop-up window and video full screen (built by CI, untested on a device)
 
 ### M5 Personalization
 

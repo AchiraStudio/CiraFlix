@@ -1,57 +1,52 @@
-import { useEffect, useRef, useState } from 'react'
-import type { Media, Provider } from '../../providers'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { PlayerEvent, Provider } from '../../providers'
 
-/** The player takes the app's main color. */
-const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--lead').trim().replace('#', '')
+interface Props {
+  provider: Provider
+  url: string
+  frame: RefObject<HTMLIFrameElement | null>
+  onLoad: () => void
+  onEvent: (event: PlayerEvent) => void
+}
 
-/** One load of one source. Remount it to reload or change source. */
-export function PlayerFrame({ provider, media, onExit }: { provider: Provider; media: Media; onExit: () => void }) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  const [src] = useState(() => provider.embedUrl(media, accent()))
-  const [problem, setProblem] = useState<string | null>(null)
+/** One source in one iframe. A new `url` replaces the page without leaving full screen or adding history. */
+export function PlayerFrame({ provider, url, frame, onLoad, onEvent }: Props) {
+  const [initial] = useState(url)
+  const showing = useRef(url)
+  const handler = useRef(onEvent)
 
   useEffect(() => {
-    const slow = setTimeout(
-      () => setProblem('Nothing has played yet. Press play in the player, reload, or try the other source.'),
-      provider.slowAfterMs,
-    )
-    const onMessage = (event: MessageEvent) => {
+    handler.current = onEvent
+  }, [onEvent])
+
+  useEffect(() => {
+    if (showing.current === url) return
+    showing.current = url
+    frame.current?.contentWindow?.location.replace(url)
+  }, [url, frame])
+
+  useEffect(() => {
+    const onMessage = (message: MessageEvent) => {
       // Any page can post messages: accept only this frame, on this source's origin.
-      if (event.origin !== provider.origin || event.source !== frame.current?.contentWindow) return
-      const message = provider.parseEvent(event.data)
-      if (message?.type === 'exit') onExit()
-      else if (message?.type === 'unplayable') {
-        clearTimeout(slow)
-        setProblem(message.reason)
-      } else if (message?.type === 'progress' && message.position > 0) {
-        clearTimeout(slow)
-        setProblem(null)
-      }
+      if (message.origin !== provider.origin || message.source !== frame.current?.contentWindow) return
+      const event = provider.parseEvent(message.data)
+      if (event) handler.current(event)
     }
     window.addEventListener('message', onMessage)
-    return () => {
-      clearTimeout(slow)
-      window.removeEventListener('message', onMessage)
-    }
-  }, [provider, onExit])
+    return () => window.removeEventListener('message', onMessage)
+  }, [provider, frame])
 
   return (
-    <>
-      {problem && (
-        <p role="alert" className="px-4 pb-2 text-sm text-danger">
-          {problem}
-        </p>
-      )}
-      {/* No `sandbox`: the players refuse to run inside one. The navigation guard
-          and Tauri's origin check are what keep them away from the app. */}
-      <iframe
-        ref={frame}
-        src={src}
-        title={`${provider.name} player`}
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-        allowFullScreen
-        className="min-h-0 w-full flex-1 border-0 bg-black"
-      />
-    </>
+    // No `sandbox`: the players refuse to run inside one. The navigation guard
+    // and Tauri's origin check are what keep them away from the app.
+    <iframe
+      ref={frame}
+      src={initial}
+      onLoad={onLoad}
+      title={`${provider.name} player`}
+      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+      allowFullScreen
+      className="min-h-0 w-full flex-1 border-0 bg-black"
+    />
   )
 }

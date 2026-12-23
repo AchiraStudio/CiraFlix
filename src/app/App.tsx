@@ -1,27 +1,66 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from 'react-router'
 import { TitleBar } from '../components/chrome/TitleBar'
+import { ContextMenu } from '../components/menu/ContextMenu'
 import { FloatingNav } from '../components/navigation/FloatingNav'
 import { ErrorBoundary } from '../components/ui/ErrorBoundary'
 import { Toaster } from '../components/ui/Toaster'
+import { Tooltip } from '../components/ui/Tooltip'
+import { DetailsPage } from '../features/details/DetailsPage'
 import { DiscoverPage } from '../features/discover/DiscoverPage'
 import { HomePage } from '../features/home/HomePage'
 import { LibraryPage } from '../features/library/LibraryPage'
+import { PersonPage } from '../features/person/PersonPage'
 import { PlayerPage } from '../features/player/PlayerPage'
 import { SearchPage } from '../features/search/SearchPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { UpdateModal } from '../features/updates/UpdateModal'
 import { useUpdatePrompt } from '../features/updates/useUpdatePrompt'
 import { useUpdateSchedule } from '../features/updates/useUpdateSchedule'
-import { hasTitleBar } from '../platform'
+import { queryClient } from '../metadata/queries'
+import { hasTitleBar, setWindowFullscreen } from '../platform'
 import type { MotionPref } from '../settings/schema'
 import { useSettings } from '../settings/store'
 import { useAppearance } from '../settings/useAppearance'
+import { useScrollMemory } from './useScrollMemory'
 
 const REDUCED_MOTION: Record<MotionPref, 'user' | 'always' | 'never'> = {
   system: 'user',
   reduced: 'always',
   full: 'never',
+}
+
+// The address arrives as a prop, so a screen that is fading out keeps showing
+// its own page instead of switching to the next one early.
+function Page({ location }: { location: Location }) {
+  const scroll = useScrollMemory(location.key)
+  return (
+    // One scroll container per screen, so each opens at the top (or where you left it).
+    <motion.main
+      ref={scroll}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      className="page relative h-full overflow-x-hidden overflow-y-auto"
+    >
+      <ErrorBoundary>
+        <Routes location={location}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/discover" element={<DiscoverPage />} />
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="/library" element={<LibraryPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/movie/:id" element={<DetailsPage key="movie" type="movie" />} />
+          <Route path="/tv/:id" element={<DetailsPage key="tv" type="tv" />} />
+          <Route path="/person/:id" element={<PersonPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ErrorBoundary>
+    </motion.main>
+  )
 }
 
 function Screens() {
@@ -35,26 +74,7 @@ function Screens() {
     )
   return (
     <AnimatePresence mode="wait" initial={false}>
-      {/* One scroll container per screen, so each opens at the top. */}
-      <motion.main
-        key={location.pathname}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18, ease: 'easeOut' }}
-        className="page relative h-full overflow-x-hidden overflow-y-auto"
-      >
-        <ErrorBoundary>
-          <Routes location={location}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/discover" element={<DiscoverPage />} />
-            <Route path="/search" element={<SearchPage />} />
-            <Route path="/library" element={<LibraryPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </ErrorBoundary>
-      </motion.main>
+      <Page key={location.pathname} location={location} />
     </AnimatePresence>
   )
 }
@@ -69,19 +89,30 @@ export function App() {
   const prompting = useUpdatePrompt()
   const motionPref = useSettings((s) => s.motion)
 
+  // A player going full screen fills the page; the window has to follow.
+  useEffect(() => {
+    const follow = () => setWindowFullscreen(document.fullscreenElement !== null)
+    document.addEventListener('fullscreenchange', follow)
+    return () => document.removeEventListener('fullscreenchange', follow)
+  }, [])
+
   return (
-    <MotionConfig reducedMotion={REDUCED_MOTION[motionPref]}>
-      <BrowserRouter>
-        <div aria-hidden className="ambient pointer-events-none fixed inset-0" />
-        {/* Inert while the update dialog is up, so focus and clicks stay in it. */}
-        <div inert={prompting} className="contents">
-          <Screens />
-          <Nav />
-        </div>
-        {hasTitleBar && <TitleBar dimmed={prompting} />}
-        <Toaster />
-        <UpdateModal open={prompting} />
-      </BrowserRouter>
-    </MotionConfig>
+    <QueryClientProvider client={queryClient}>
+      <MotionConfig reducedMotion={REDUCED_MOTION[motionPref]}>
+        <BrowserRouter>
+          <div aria-hidden className="ambient pointer-events-none fixed inset-0" />
+          {/* Inert while the update dialog is up, so focus and clicks stay in it. */}
+          <div inert={prompting} className="contents">
+            <Screens />
+            <Nav />
+          </div>
+          {hasTitleBar && <TitleBar dimmed={prompting} />}
+          <Toaster />
+          <UpdateModal open={prompting} />
+          <ContextMenu />
+          <Tooltip />
+        </BrowserRouter>
+      </MotionConfig>
+    </QueryClientProvider>
   )
 }

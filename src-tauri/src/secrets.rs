@@ -1,7 +1,7 @@
-//! The TMDB token lives in the operating system's vault: Windows Credential
-//! Manager (encrypted for the signed-in user) or the Android Keystore. It is
-//! never written to the app's own files, built into the app, or sent to the web
-//! layer.
+//! A TMDB token the user enters themselves lives in the operating system's
+//! vault: Windows Credential Manager (encrypted for the signed-in user) or the
+//! Android Keystore. It is never written to the app's own files or sent back to
+//! the web layer. The app's built-in token is handled in `tmdb.rs`.
 
 #[cfg(windows)]
 mod vault {

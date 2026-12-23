@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://embed.vidrift.net https://embed.cinelite.st; frame-src https://embed.vidrift.net https://embed.cinelite.st",
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://image.tmdb.org; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://embed.vidrift.net https://embed.cinelite.st; frame-src https://embed.vidrift.net https://embed.cinelite.st https://www.youtube-nocookie.com",
       "devCsp": null
     }
   },

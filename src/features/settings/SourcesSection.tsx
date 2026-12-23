@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { PROVIDER_IDS, PROVIDER_OPTIONS, PROVIDERS, type ProviderId } from '../../providers'
 import { checkReachable, type Reachability } from '../../providers/reachable'
 import { useSettings } from '../../settings/store'
 import { SAMPLE } from '../player/request'
+import { usePlay } from '../player/usePlay'
 import { SettingsRow, SettingsSection } from './SettingsSection'
 
 type Statuses = Record<ProviderId, Reachability>
@@ -21,7 +21,7 @@ function describe(status: Reachability): string {
 export function SourcesSection() {
   const source = useSettings((s) => s.source)
   const update = useSettings((s) => s.update)
-  const navigate = useNavigate()
+  const play = usePlay()
   const [statuses, setStatuses] = useState<Statuses>(checking)
 
   const probe = useCallback(() => {
@@ -32,7 +32,7 @@ export function SourcesSection() {
 
   useEffect(probe, [probe])
 
-  const test = (id: ProviderId) => void navigate('/play', { state: { ...SAMPLE, source: id } })
+  const test = (id: ProviderId) => play({ ...SAMPLE, source: id })
 
   return (
     <SettingsSection title="Streaming source">

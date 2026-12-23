@@ -144,10 +144,17 @@ h3 {
 }
 
 .page {
-  padding: calc(var(--safe-top) + var(--titlebar) + 1rem) calc(var(--safe-right) + clamp(1rem, 4vw, 3rem))
-    calc(var(--safe-bottom) + 7.5rem) calc(var(--safe-left) + clamp(1rem, 4vw, 3rem));
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  --page-x: clamp(1rem, 4vw, 3rem);
+  --page-top: calc(var(--safe-top) + var(--titlebar) + 1rem);
+  padding: var(--page-top) calc(var(--safe-right) + var(--page-x)) calc(var(--safe-bottom) + 7.5rem)
+    calc(var(--safe-left) + var(--page-x));
+}
+
+/* Artwork that runs to the window edges from inside a padded page. */
+.bleed {
+  margin: calc(-1 * var(--page-top)) calc(-1 * (var(--safe-right) + var(--page-x))) 0
+    calc(-1 * (var(--safe-left) + var(--page-x)));
+  padding: var(--page-top) calc(var(--safe-right) + var(--page-x)) 0 calc(var(--safe-left) + var(--page-x));
 }
 
 :root[data-motion='reduced'] *,
@@ -160,4 +167,193 @@ h3 {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.28s;
+}
+
+/* ---- Native elements, in CiraFlix's own style ----
+   Anything the browser would draw its own way is restyled here, so a new screen
+   gets the right look without asking for it. */
+@layer base {
+  * {
+    accent-color: var(--accent);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--lead) 40%, transparent);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--ink-3) 45%, transparent);
+    background-clip: content-box;
+    border: 2px solid transparent;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ink-3);
+  }
+
+  img,
+  a {
+    -webkit-user-drag: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    min-height: 2.75rem;
+    min-width: 0;
+    padding: 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--sunken);
+    color: var(--ink);
+    font: inherit;
+    user-select: text;
+  }
+  textarea {
+    padding-block: 0.625rem;
+    resize: vertical;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ink-3);
+  }
+  input::-webkit-search-cancel-button,
+  input::-webkit-inner-spin-button,
+  input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+  }
+  /* WebView2 draws its own password eye. */
+  input::-ms-reveal {
+    display: none;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1.5px solid var(--ink-3);
+    border-radius: 6px;
+    background: var(--sunken);
+  }
+  input[type='radio'] {
+    border-radius: 999px;
+  }
+  input[type='checkbox']:checked,
+  input[type='radio']:checked {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  input[type='checkbox']:checked::after,
+  input[type='radio']:checked::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: inherit;
+    background: var(--accent-ink);
+  }
+
+  input[type='range'] {
+    appearance: none;
+    height: 2.75rem;
+    background: transparent;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--sunken);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: var(--shadow);
+  }
+
+  progress {
+    appearance: none;
+    height: 6px;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--sunken);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--sunken);
+  }
+  progress::-webkit-progress-value {
+    background: var(--accent);
+  }
+
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  kbd,
+  code {
+    padding: 0.1rem 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--sunken);
+    font-size: 0.875em;
+  }
+
+  dialog {
+    color: var(--ink);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.7);
+  }
+}
+
+/* A horizontal shelf scrolls by wheel, touch and buttons, so its bar is hidden. */
+.shelf {
+  scrollbar-width: none;
+}
+
+.skeleton {
+  background: var(--sunken);
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.45;
+  }
 }

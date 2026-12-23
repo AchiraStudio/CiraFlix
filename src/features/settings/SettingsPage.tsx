@@ -6,6 +6,7 @@ import { Switch } from '../../components/ui/Switch'
 import { useSettings } from '../../settings/store'
 import { useToasts } from '../../stores/toast'
 import { AboutSection } from './AboutSection'
+import { PlaybackSection } from './PlaybackSection'
 import { SettingsRow, SettingsSection } from './SettingsSection'
 import { SourcesSection } from './SourcesSection'
 import { TmdbSection } from './TmdbSection'
@@ -19,6 +20,7 @@ export function SettingsPage() {
       <PageHeader title="Settings" />
 
       <SourcesSection />
+      <PlaybackSection />
       <TmdbSection />
 
       <SettingsSection title="Appearance">
@@ -75,7 +77,7 @@ export function SettingsPage() {
           <Button
             variant="secondary"
             onClick={() => {
-              settings.reset()
+              settings.resetAppearance()
               pushToast('Appearance restored to defaults')
             }}
           >
