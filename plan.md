@@ -156,7 +156,8 @@ Resolution (`playback`) is separate from rendering, so a future source that retu
 - [x] Compact update dialog, checks on launch and every 30 minutes of use
 - [x] Custom title bar on desktop
 - [ ] The player must set `watching` in `src/stores/session.ts` (M4), or the dialog could appear during playback
-- [ ] Test an Android update on a real device
+- [x] Windows update tested end to end (local 0.1.0 to published 2026-12-1: silent install, reopened)
+- [ ] Test install and update on a real Android device
 
 Decisions: the update commands take no arguments, and the Android release URL is fixed in native code, so a third-party frame cannot redirect an install. Windows snap-layout hover on the maximize button is not available with a custom title bar.
 

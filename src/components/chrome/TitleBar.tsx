@@ -9,13 +9,16 @@ const control = 'inline-flex h-full w-12 items-center justify-center text-ink-2 
  * Sits on top of the page with no background of its own, so content runs right up
  * to the window edge. A soft fade keeps it legible over scrolled content.
  */
-export function TitleBar() {
+export function TitleBar({ dimmed }: { dimmed: boolean }) {
   const [maximized, setMaximized] = useState(false)
   useEffect(() => watchMaximized(setMaximized), [])
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 flex h-(--titlebar) select-none" data-tauri-drag-region>
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-16 bg-linear-to-b from-bg via-bg/70 to-transparent" />
+      {/* Off behind a dialog, where the fade would show as a bright band over the dimmed page. */}
+      {!dimmed && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-16 bg-linear-to-b from-bg via-bg/70 to-transparent" />
+      )}
       <div className="pointer-events-none flex items-center gap-2 pl-4">
         <BrandMark className="size-5" />
         <span className="text-sm font-semibold tracking-tight">CiraFlix</span>

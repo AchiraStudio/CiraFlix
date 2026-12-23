@@ -66,7 +66,7 @@ export function App() {
           <Screens />
           <FloatingNav />
         </div>
-        {hasTitleBar && <TitleBar />}
+        {hasTitleBar && <TitleBar dimmed={prompting} />}
         <Toaster />
         <UpdateModal open={prompting} />
       </BrowserRouter>
