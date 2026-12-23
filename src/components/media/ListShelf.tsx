@@ -7,13 +7,13 @@ import { ErrorNote } from './ErrorNote'
 import { MediaCard } from './MediaCard'
 import { Shelf, ShelfItem, ShelfSkeleton } from './Shelf'
 
-export function CardShelf({ title, cards }: { title: string; cards: Card[] }) {
+export function CardShelf({ title, cards, recommended }: { title: string; cards: Card[]; recommended?: boolean }) {
   if (!cards.length) return null
   return (
     <Shelf title={title}>
       {cards.map((card) => (
         <ShelfItem key={`${card.type}:${card.id}`}>
-          <MediaCard card={card} />
+          <MediaCard card={card} recommended={recommended} />
         </ShelfItem>
       ))}
     </Shelf>
@@ -28,10 +28,11 @@ interface Props {
   /** Where "See all" leads. */
   to?: string
   filter?: (card: Card) => boolean
+  recommended?: boolean
 }
 
 /** A row filled from TMDB. It only asks for its list once it is nearly on screen. */
-export function ListShelf({ title, path, query, type, to, filter }: Props) {
+export function ListShelf({ title, path, query, type, to, filter, recommended }: Props) {
   const [ref, inView] = useInView()
   const { data, error, refetch } = useList(path, query, inView)
   const cards = toCards(data?.results, type).filter(filter ?? (() => true))
@@ -54,7 +55,7 @@ export function ListShelf({ title, path, query, type, to, filter }: Props) {
         ) : data ? (
           cards.map((card) => (
             <ShelfItem key={card.id}>
-              <MediaCard card={card} />
+              <MediaCard card={card} recommended={recommended} />
             </ShelfItem>
           ))
         ) : (

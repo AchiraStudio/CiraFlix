@@ -1,6 +1,7 @@
 /** The only place the frontend talks to Tauri. Everything degrades cleanly in a plain browser. */
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import type { Change, Snapshot } from '../library/state'
 import type { ThemePref } from '../settings/schema'
 
 export const isAndroid = /Android/i.test(navigator.userAgent)
@@ -87,6 +88,16 @@ export const tmdb = {
   saveToken: (token: string) => invoke<void>('tmdb_save_token', { token }),
   verify: () => invoke<void>('tmdb_verify_token'),
   removeToken: () => invoke<void>('tmdb_remove_token'),
+}
+
+/** The SQLite library. A browser preview has none, and keeps changes only until reload. */
+export const library = {
+  load: (): Promise<Snapshot> =>
+    hasNativeShell
+      ? invoke('library_load')
+      : Promise.resolve({ titles: [], marks: [], progress: [], views: [], collections: [], items: [] }),
+  apply: (changes: Change[]): Promise<void> => (hasNativeShell ? invoke('library_apply', { changes }) : Promise.resolve()),
+  size: (): Promise<number> => (hasNativeShell ? invoke('library_size') : Promise.resolve(0)),
 }
 
 /** Tells the native side whether to refuse new windows. The frames are told through their own name. */

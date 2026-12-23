@@ -2,7 +2,7 @@
 
 Movie and series app for Windows and Android. Tauri 2, Rust, React, TypeScript.
 
-Browse and search films, series and people from TMDB, watch through two streaming sources, and pick up where you stopped. Watchlist and recommendations are still to come; see [plan.md](plan.md).
+Browse and search films, series and people from TMDB, watch through two streaming sources, pick up where you stopped, keep a watchlist and collections, and get recommendations. Progress and what is left to do are in [plan.md](plan.md).
 
 **Download:** [Windows installer](https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-windows-x64-setup.exe) · [Android APK](https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-android.apk) · [Website](https://achirastudio.github.io/CiraFlix/)
 
@@ -25,6 +25,10 @@ On by default, with a switch under **Settings, Streaming source**. It works insi
 - **Redirects:** links and forms aimed at another window do nothing, and the app window cannot be sent to another site.
 
 The browser may still download an ad script before refusing to run it. The sources can change their pages to get round this; if one stops playing, turn the switch off.
+
+## Your library
+
+Watchlist, favorites, watched titles, history, progress and collections are kept in a SQLite database on the device. There is no account and nothing is synced. Recommendations are worked out on the device from that library, using TMDB's related titles; turn them off, reset them or clear history under **Settings**.
 
 ## TMDB
 

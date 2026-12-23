@@ -3,6 +3,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from 'react-router'
 import { TitleBar } from '../components/chrome/TitleBar'
+import { CollectionPicker } from '../components/library/CollectionPicker'
 import { ContextMenu } from '../components/menu/ContextMenu'
 import { FloatingNav } from '../components/navigation/FloatingNav'
 import { ErrorBoundary } from '../components/ui/ErrorBoundary'
@@ -19,6 +20,7 @@ import { SettingsPage } from '../features/settings/SettingsPage'
 import { UpdateModal } from '../features/updates/UpdateModal'
 import { useUpdatePrompt } from '../features/updates/useUpdatePrompt'
 import { useUpdateSchedule } from '../features/updates/useUpdateSchedule'
+import { useLibrary } from '../library/store'
 import { queryClient } from '../metadata/queries'
 import { hasTitleBar, setAdBlocking, setWindowFullscreen } from '../platform'
 import type { MotionPref } from '../settings/schema'
@@ -91,6 +93,7 @@ export function App() {
   const blockAds = useSettings((s) => s.blockAds)
 
   useEffect(() => setAdBlocking(blockAds), [blockAds])
+  useEffect(() => void useLibrary.getState().load(), [])
 
   // A player going full screen fills the page; the window has to follow.
   useEffect(() => {
@@ -113,6 +116,7 @@ export function App() {
           <Toaster />
           <UpdateModal open={prompting} />
           <ContextMenu />
+          <CollectionPicker />
           <Tooltip />
         </BrowserRouter>
       </MotionConfig>

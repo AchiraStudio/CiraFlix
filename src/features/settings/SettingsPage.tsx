@@ -6,9 +6,11 @@ import { Switch } from '../../components/ui/Switch'
 import { useSettings } from '../../settings/store'
 import { useToasts } from '../../stores/toast'
 import { AboutSection } from './AboutSection'
+import { PersonalizationSection } from './PersonalizationSection'
 import { PlaybackSection } from './PlaybackSection'
 import { SettingsRow, SettingsSection } from './SettingsSection'
 import { SourcesSection } from './SourcesSection'
+import { StorageSection } from './StorageSection'
 import { TmdbSection } from './TmdbSection'
 
 export function SettingsPage() {
@@ -21,6 +23,7 @@ export function SettingsPage() {
 
       <SourcesSection />
       <PlaybackSection />
+      <PersonalizationSection />
       <TmdbSection />
 
       <SettingsSection title="Appearance">
@@ -86,6 +89,7 @@ export function SettingsPage() {
         </SettingsRow>
       </SettingsSection>
 
+      <StorageSection />
       <AboutSection />
     </div>
   )

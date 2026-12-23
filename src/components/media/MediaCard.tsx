@@ -1,8 +1,11 @@
-import { Info, Play, Search, Star } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Info, Play, Search, Star } from 'lucide-react'
 import { memo } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { usePlayCard } from '../../features/player/usePlay'
+import { toggleMark } from '../../library/actions'
+import { useLibrary } from '../../library/store'
 import type { Card } from '../../metadata/normalize'
+import { libraryItems, saveable } from '../library/menu'
 import { menuRef, type MenuItem } from '../menu/registry'
 import { Art, PersonIcon } from './Art'
 
@@ -10,19 +13,33 @@ const KIND = { movie: 'Movie', tv: 'Series', person: 'Person' }
 
 export const linkTo = (card: Pick<Card, 'type' | 'id'>) => `/${card.type}/${card.id}`
 
-export const MediaCard = memo(function MediaCard({ card }: { card: Card }) {
+interface Props {
+  card: Card
+  /** Suggested to the viewer, so the menu offers "Not interested". */
+  recommended?: boolean
+  /** Extra menu entries for where the card is shown. */
+  extra?: () => MenuItem[]
+}
+
+export const MediaCard = memo(function MediaCard({ card, recommended, extra }: Props) {
   const navigate = useNavigate()
   const playCard = usePlayCard()
   const person = card.type === 'person'
+  const listed = useLibrary((s) => `${card.type}:${card.id}` in s.marks.watchlist)
+  const item = saveable(card)
 
   const menu = (): MenuItem[] => [
     { label: 'Open details', icon: Info, onSelect: () => void navigate(linkTo(card)) },
     ...(person ? [] : [{ label: 'Play', icon: Play, onSelect: () => playCard(card) }]),
+    ...libraryItems(card, recommended),
+    ...(extra?.() ?? []),
     { label: 'Find similar titles', icon: Search, onSelect: () => void navigate(`/search?q=${encodeURIComponent(card.title)}`) },
   ]
 
   return (
-    <Link to={linkTo(card)} ref={menuRef(menu)} className="group block min-w-0 rounded-control [content-visibility:auto]">
+    // The bookmark sits beside the link, not inside it: a button may not be nested in a link.
+    <div ref={menuRef(menu)} className="group relative min-w-0 [content-visibility:auto]">
+    <Link to={linkTo(card)} className="block rounded-control">
       <div className="overflow-hidden rounded-control">
         <Art
           path={card.poster}
@@ -50,5 +67,20 @@ export const MediaCard = memo(function MediaCard({ card }: { card: Card }) {
         )}
       </div>
     </Link>
+      {item && (
+        <button
+          type="button"
+          aria-label={listed ? `Remove ${card.title} from watchlist` : `Add ${card.title} to watchlist`}
+          aria-pressed={listed}
+          data-tip={listed ? 'In your watchlist' : 'Add to watchlist'}
+          onClick={() => toggleMark('watchlist', item)}
+          className={`absolute top-2 right-2 inline-flex size-9 items-center justify-center rounded-full bg-black/65 text-white transition-opacity hover:bg-black/85 ${
+            listed ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:hidden'
+          }`}
+        >
+          {listed ? <BookmarkCheck aria-hidden className="size-4 text-accent" /> : <Bookmark aria-hidden className="size-4" />}
+        </button>
+      )}
+    </div>
   )
 })

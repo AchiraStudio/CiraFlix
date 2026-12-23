@@ -1,11 +1,8 @@
-import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { Switch } from '../../components/ui/Switch'
 import { languageName } from '../../metadata/normalize'
-import { useProgress } from '../../playback/progress'
 import { LANGUAGES, QUALITIES, type Language } from '../../settings/schema'
 import { useSettings } from '../../settings/store'
-import { useToasts } from '../../stores/toast'
 import { SettingsRow, SettingsSection } from './SettingsSection'
 
 const SWITCHES = [
@@ -22,9 +19,6 @@ const languages = (first: string) => [
 
 export function PlaybackSection() {
   const settings = useSettings()
-  const watched = useProgress((s) => Object.keys(s.entries).length)
-  const clear = useProgress((s) => s.clear)
-  const pushToast = useToasts((s) => s.push)
 
   return (
     <SettingsSection title="Playback">
@@ -57,18 +51,6 @@ export function PlaybackSection() {
           <Switch label={label} checked={settings[key]} onChange={(value) => settings.update({ [key]: value })} />
         </SettingsRow>
       ))}
-      <SettingsRow label="Watch progress" hint={watched ? `Saved on this device for ${watched} films and episodes.` : 'Nothing saved yet.'}>
-        <Button
-          variant="secondary"
-          disabled={!watched}
-          onClick={() => {
-            clear()
-            pushToast('Watch progress cleared')
-          }}
-        >
-          Clear
-        </Button>
-      </SettingsRow>
     </SettingsSection>
   )
 }

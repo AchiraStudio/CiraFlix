@@ -1,9 +1,12 @@
 mod adblock;
 mod commands;
+mod library;
 mod platform;
 mod secrets;
 mod tmdb;
 mod update;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -19,6 +22,12 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            let library = match app.path().app_data_dir() {
+                Ok(folder) => library::Library::open(&folder.join("library.db")),
+                Err(error) => library::Library::unavailable(error.to_string()),
+            };
+            app.manage(library);
+
             // The window is built here rather than from config so that it can
             // be given a pop-up handler.
             let config = app.config().app.windows[0].clone();
@@ -43,6 +52,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            library::library_load,
+            library::library_apply,
+            library::library_size,
             adblock::set_ad_blocking,
             update::update_check,
             update::update_install,

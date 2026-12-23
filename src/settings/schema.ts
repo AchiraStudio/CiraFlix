@@ -31,6 +31,9 @@ export interface Settings {
   resume: boolean
   skipIntro: boolean
   blockAds: boolean
+  recommendations: boolean
+  /** Recommendations ignore activity from before this time. */
+  profileSince: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -48,6 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
   resume: true,
   skipIntro: false,
   blockAds: true,
+  recommendations: true,
+  profileSince: 0,
 }
 
 const oneOf = <T extends string>(options: readonly T[], value: unknown, fallback: T): T =>
@@ -75,6 +80,8 @@ export function sanitizeSettings(stored: unknown): Settings {
     resume: flag(raw.resume, DEFAULT_SETTINGS.resume),
     skipIntro: flag(raw.skipIntro, DEFAULT_SETTINGS.skipIntro),
     blockAds: flag(raw.blockAds, DEFAULT_SETTINGS.blockAds),
+    recommendations: flag(raw.recommendations, DEFAULT_SETTINGS.recommendations),
+    profileSince: Number.isFinite(raw.profileSince) ? (raw.profileSince as number) : DEFAULT_SETTINGS.profileSince,
   }
 }
 

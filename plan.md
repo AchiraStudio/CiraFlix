@@ -1,6 +1,6 @@
 # CiraFlix implementation plan
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Status
 
@@ -11,7 +11,7 @@ Last updated: 2026-12-23
 | M2 Streaming providers | Done on Windows. Neither player has been tried on Android. |
 | M3 TMDB and discovery | Done on Windows |
 | M4 Playback | Done on Windows. Android parts are built but untested on a device. |
-| M5 Personalization | Not started |
+| M5 Personalization | Done on Windows. Untested on an Android device. |
 | M6 Polish | Not started |
 
 ## Audit (2026-12-23)
@@ -65,7 +65,7 @@ Consequence: a fully custom CiraFlix player is possible with VidRift. With CineL
 | Android playback | Untested on a device. `PlayerWebChromeClient.kt` answers player pop-ups with a window that loads nothing (without one VidRift says "Remove sandboxing to enable playback") and gives video real full screen. The navigation guard there also has to let the player frames through. | Before calling Android supported |
 | Ads | Blocked by default (owner's decision): `adblock.js` gives players a dead window and limits their scripts, and native code refuses new windows. It is how these sources are paid for, so they may change their checks to defeat it; the Settings switch is the fallback. | Retest when a source changes |
 | No sandbox | VidRift refuses to play inside a sandboxed iframe, so the ad blocker works from inside the frame instead. | Accepted |
-| IPC exposure on Android | Current WebViews report the sender's origin, so Tauri refuses frames. Very old ones do not, and there a frame may be able to call app commands. No command returns a token. | Test from inside a frame on a device |
+| IPC exposure on Android | Current WebViews report the sender's origin, so Tauri refuses frames. Very old ones do not, and there a frame may be able to call app commands, including the ones that read and erase the library. No command returns a token. | Test from inside a frame on a device |
 | Health checks | "Reachable" means the server answers, not that a title will play. | Accepted |
 | Legal and distribution | Neither document states that the sources are licensed. Distributing the app could carry copyright liability, and Google Play would likely reject it. | Owner's decision |
 
@@ -89,8 +89,8 @@ src/
   features/player/  the player screen                   (M2, grows in M4)
   metadata/     TMDB types, shaping and query hooks     (M3)
   playback/     watch progress and episode order        (M4)
-  database/ recommendations/                            (M5)
-src-tauri/      commands, window guards, token vault, TMDB; later SQLite
+  library/      saved titles, history, recommendations  (M5)
+src-tauri/      commands, window guards, token vault, TMDB, SQLite
 ```
 
 Folders are created when they get real code.
@@ -104,12 +104,18 @@ To add a source: implement `Provider`, list it in `providers/index.ts` and add i
 ### Decisions
 
 - **react-router** for navigation. Its history integration is what makes Android's back button work. Tabs replace each other, so back goes tab, then Home, then exit.
-- **Settings, watch progress and search history in `localStorage`** for now, each validated on load. They move to SQLite in M5.
+- **The library is SQLite, on the native side.** The web layer sends typed changes (`library_apply`), never SQL, and keeps an in-memory copy it updates at once; saves run one at a time. A batch is one transaction. Progress from before M5 is moved over on first launch.
+- **Migrations** are a numbered list in `src-tauri/src/library.rs`, tracked with `PRAGMA user_version`. Only ever add to the list. An app older than its database refuses to open it rather than damage it.
+- **Settings and search history stay in `localStorage`**, validated on load. The theme has to be read before the first paint, and neither needs queries.
 - **TMDB requests go through Rust**, which holds the token and only forwards a fixed set of read paths. TanStack Query caches the answers in the web layer.
 - **A user's own token is kept by the OS:** Windows Credential Manager, or AES-GCM under an Android Keystore key.
 - **Source status is checked from the webview**, the same network path the player uses.
 - **CSP is closed** except for the two players, TMDB images and YouTube trailers.
-- **Every control does something.** Watchlist buttons and "Because you watched" rows wait for M5 rather than appearing empty.
+- **Every control does something.** A row or button appears only when there is something behind it.
+
+### Recommendations
+
+Worked out on the device (`src/library/recommend.ts`); TMDB holds no profile of the viewer. Up to eight recent titles act as seeds, weighted by what was done with them (favorite, watched, watching, watchlist, only viewed) and fading over about two months. Candidates come from each seed's TMDB recommendations and similar titles, then are ranked by how often they recur and how well their genres and era match. Favorite actors and directors are those appearing in two or more seeds. "Not interested" and already known titles are left out. Resetting the profile ignores activity from before that moment.
 
 ### Player controls
 
@@ -153,10 +159,13 @@ The player screen offers only what the active source can do. With VidRift: play/
 - [x] Android pop-up window and video full screen (built by CI, untested on a device)
 - [x] Ad blocker for both players, with a switch (Windows tested; Android untested on a device)
 
-### M5 Personalization
+### M5 Personalization (done on Windows)
 
-- [ ] SQLite with migrations: watchlist, favourites, history, progress, collections
-- [ ] Local recommendations, controls to clear them
+- [x] SQLite with migrations: watchlist, favorites, watched, history, progress, collections
+- [x] Library screen with filtering and sorting; add from title pages, cards and the right-click menu
+- [x] Local recommendation rows on Home, with "Not interested"
+- [x] Settings: recommendations switch, clear history, reset profile, storage and cache
+- [ ] Try the library on a real Android device
 
 ### M6 Polish
 

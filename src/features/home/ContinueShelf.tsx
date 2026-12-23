@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router'
 import { Art } from '../../components/media/Art'
 import { Shelf, ShelfItem } from '../../components/media/Shelf'
 import { menuRef } from '../../components/menu/registry'
-import { continueWatching, useProgress, type Watched } from '../../playback/progress'
+import { forgetProgress } from '../../library/actions'
+import { useLibrary } from '../../library/store'
+import { continueWatching, type Watched } from '../../playback/progress'
 import type { PlayRequest } from '../player/request'
 import { usePlay } from '../player/usePlay'
 
@@ -24,18 +26,11 @@ function label(entry: Watched): string {
   return [episode, `${left} min left`].filter(Boolean).join(' · ')
 }
 
-export function ContinueShelf() {
-  const entries = useProgress((s) => s.entries)
-  const forget = useProgress((s) => s.forget)
+function ContinueCard({ entry }: { entry: Watched }) {
   const play = usePlay()
   const navigate = useNavigate()
-  const list = continueWatching(entries)
-  if (!list.length) return null
 
   return (
-    <Shelf title="Continue watching">
-      {list.map((entry) => (
-        <ShelfItem key={`${entry.type}:${entry.id}`} wide>
           <button
             type="button"
             onClick={() => play(requestOf(entry))}
@@ -43,7 +38,7 @@ export function ContinueShelf() {
               { label: 'Resume', icon: Play, onSelect: () => play(requestOf(entry)) },
               { label: 'Start over', icon: RotateCcw, onSelect: () => play({ ...requestOf(entry), startOver: true }) },
               { label: 'Open details', icon: Info, onSelect: () => void navigate(`/${entry.type}/${entry.id}`) },
-              { label: 'Remove from this row', icon: Trash2, onSelect: () => forget(entry.type, entry.id) },
+              { label: 'Remove from Continue Watching', icon: Trash2, onSelect: () => forgetProgress(entry) },
             ])}
             className="group block w-full rounded-control text-left"
           >
@@ -61,6 +56,35 @@ export function ContinueShelf() {
             <div className="mt-2 truncate text-[15px] font-medium">{entry.title}</div>
             <div className="truncate text-[13px] text-ink-3">{label(entry)}</div>
           </button>
+  )
+}
+
+/** Unfinished titles, most recently played first. */
+export function useContinueWatching(): Watched[] {
+  const entries = useLibrary((s) => s.entries)
+  const watched = useLibrary((s) => s.marks.watched)
+  return continueWatching(entries, watched)
+}
+
+export function ContinueGrid({ list }: { list: Watched[] }) {
+  return (
+    <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-4 gap-y-5">
+      {list.map((entry) => (
+        <ContinueCard key={`${entry.type}:${entry.id}`} entry={entry} />
+      ))}
+    </div>
+  )
+}
+
+export function ContinueShelf() {
+  const list = useContinueWatching()
+  if (!list.length) return null
+
+  return (
+    <Shelf title="Continue watching">
+      {list.map((entry) => (
+        <ShelfItem key={`${entry.type}:${entry.id}`} wide>
+          <ContinueCard entry={entry} />
         </ShelfItem>
       ))}
     </Shelf>

@@ -35,14 +35,17 @@ export const usePages = (path: string, query: Query = {}, enabled = true) =>
     enabled,
   })
 
-export function useDetails(type: MediaType, id: number, enabled = true) {
-  const credits = type === 'tv' ? 'aggregate_credits' : 'credits'
-  return useQuery<Details, TmdbFailure>({
-    queryKey: ['tmdb', type, id],
-    queryFn: () => get(`${type}/${id}`, { append_to_response: `${credits},videos,recommendations,similar` }),
-    enabled: enabled && id > 0,
-  })
-}
+/** A title with its credits, videos and related titles, in one request. */
+export const detailsQuery = (type: MediaType, id: number) => ({
+  queryKey: ['tmdb', type, id],
+  queryFn: () =>
+    get<Details>(`${type}/${id}`, {
+      append_to_response: `${type === 'tv' ? 'aggregate_credits' : 'credits'},videos,recommendations,similar`,
+    }),
+})
+
+export const useDetails = (type: MediaType, id: number, enabled = true) =>
+  useQuery<Details, TmdbFailure>({ ...detailsQuery(type, id), enabled: enabled && id > 0 })
 
 export const useSeason = (tvId: number, season: number, enabled = true) =>
   useQuery<{ episodes: EpisodeInfo[] }, TmdbFailure>({

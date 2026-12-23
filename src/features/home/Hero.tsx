@@ -1,11 +1,14 @@
-import { ChevronLeft, ChevronRight, Info, Play, Star } from 'lucide-react'
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Info, Play, Star } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { Art } from '../../components/media/Art'
 import { linkTo } from '../../components/media/MediaCard'
+import { libraryItems, saveable } from '../../components/library/menu'
 import { menuRef } from '../../components/menu/registry'
+import { toggleMark } from '../../library/actions'
+import { useLibrary } from '../../library/store'
 import { formatRuntime, type Card } from '../../metadata/normalize'
 import { useDetails } from '../../metadata/queries'
 import { usePlayCard } from '../player/usePlay'
@@ -21,6 +24,7 @@ export function Hero({ cards }: { cards: Card[] }) {
   const card = cards[index % cards.length]!
   const details = useDetails(card.type === 'tv' ? 'tv' : 'movie', card.id).data
   const seasons = details?.number_of_seasons
+  const listed = useLibrary((s) => `${card.type}:${card.id}` in s.marks.watchlist)
 
   useEffect(() => {
     // Rotation is motion too: leave it off when motion is reduced.
@@ -46,6 +50,7 @@ export function Hero({ cards }: { cards: Card[] }) {
       ref={menuRef(() => [
         { label: 'Play', icon: Play, onSelect: () => playCard(card) },
         { label: 'Open details', icon: Info, onSelect: () => void navigate(linkTo(card)) },
+        ...libraryItems(card),
       ])}
     >
       <AnimatePresence initial={false}>
@@ -85,6 +90,17 @@ export function Hero({ cards }: { cards: Card[] }) {
           <Button variant="secondary" onClick={() => void navigate(linkTo(card))}>
             <Info aria-hidden className="size-4" />
             Details
+          </Button>
+          <Button
+            variant="secondary"
+            aria-pressed={listed}
+            onClick={() => {
+              const item = saveable(card)
+              if (item) toggleMark('watchlist', item)
+            }}
+          >
+            {listed ? <BookmarkCheck aria-hidden className="size-4 text-accent-text" /> : <Bookmark aria-hidden className="size-4" />}
+            {listed ? 'In watchlist' : 'Watchlist'}
           </Button>
         </div>
       </motion.div>

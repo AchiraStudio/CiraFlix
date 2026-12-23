@@ -6,7 +6,7 @@ import type { CardType } from '../../metadata/types'
 import { ErrorNote } from './ErrorNote'
 import { MediaCard } from './MediaCard'
 
-const GRID = 'mt-5 grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] sm:gap-x-4'
+export const CARD_GRID = 'mt-5 grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] sm:gap-x-4'
 
 /** A grid that fetches the next page as its end comes into view. */
 export function PagedGrid({ path, query, type, empty }: { path: string; query?: Query; type?: CardType; empty: string }) {
@@ -22,7 +22,7 @@ export function PagedGrid({ path, query, type, empty }: { path: string; query?: 
 
   return (
     <>
-      <div className={GRID}>
+      <div className={CARD_GRID}>
         {cards.map((card) => (
           <MediaCard key={`${card.type}:${card.id}`} card={card} />
         ))}

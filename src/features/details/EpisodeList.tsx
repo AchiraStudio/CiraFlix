@@ -3,7 +3,8 @@ import { Art } from '../../components/media/Art'
 import { ErrorNote } from '../../components/media/ErrorNote'
 import { formatDate, formatRuntime, today } from '../../metadata/normalize'
 import { useSeason } from '../../metadata/queries'
-import { keyOf, useProgress } from '../../playback/progress'
+import { useLibrary } from '../../library/store'
+import { keyOf } from '../../playback/progress'
 import type { Episode } from '../../providers'
 
 interface Props {
@@ -17,7 +18,7 @@ interface Props {
 
 export function EpisodeList({ tvId, season, current, onPlay, compact = false }: Props) {
   const { data, error, refetch } = useSeason(tvId, season)
-  const entries = useProgress((s) => s.entries)
+  const entries = useLibrary((s) => s.entries)
   const now = today()
 
   if (error) return <ErrorNote error={error} onRetry={() => void refetch()} />

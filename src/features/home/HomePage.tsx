@@ -5,6 +5,7 @@ import { today, toCards } from '../../metadata/normalize'
 import { useList } from '../../metadata/queries'
 import { hasTitleBar } from '../../platform'
 import { ContinueShelf } from './ContinueShelf'
+import { ForYou, WatchlistShelf } from './ForYou'
 import { Hero } from './Hero'
 
 const GENRES = [
@@ -43,6 +44,9 @@ export function HomePage() {
       )}
 
       <ContinueShelf />
+      <WatchlistShelf />
+
+      {!trending.error && <ForYou />}
 
       {/* Without TMDB every row would repeat the same error. */}
       {!trending.error && (

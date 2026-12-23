@@ -1,5 +1,5 @@
 import { Clapperboard, Play, RotateCcw, Star } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Art, PersonIcon } from '../../components/media/Art'
 import { ErrorNote } from '../../components/media/ErrorNote'
@@ -11,11 +11,14 @@ import { Select } from '../../components/ui/Select'
 import { formatDate, formatRuntime, languageName, toCard, toCards, trailerOf } from '../../metadata/normalize'
 import { useDetails } from '../../metadata/queries'
 import type { CastMember, CrewMember, Details, MediaType } from '../../metadata/types'
-import { keyOf, resumeAt, useProgress } from '../../playback/progress'
+import { recordView } from '../../library/actions'
+import { useLibrary } from '../../library/store'
+import { keyOf, resumeAt } from '../../playback/progress'
 import { requestFor } from '../player/request'
 import { usePlay } from '../player/usePlay'
 import { BackButton } from './BackButton'
 import { EpisodeList } from './EpisodeList'
+import { LibraryActions } from './LibraryActions'
 
 const clock = (seconds: number) => {
   const h = Math.floor(seconds / 3600)
@@ -80,7 +83,13 @@ function Facts({ rows }: { rows: [string, string][] }) {
 
 function Title({ type, details }: { type: MediaType; details: Details }) {
   const card = toCard(details, type)!
-  const entries = useProgress((s) => s.entries)
+  const entries = useLibrary((s) => s.entries)
+  const item = { type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating }
+
+  // Remembered as recently viewed, once per visit.
+  useEffect(() => {
+    recordView({ type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating })
+  }, [type, card.id, card.title, card.poster, card.backdrop, card.year, card.rating])
   const play = usePlay()
   const [trailerOpen, setTrailerOpen] = useState(false)
   const request = requestFor({ ...card, type }, entries)
@@ -160,6 +169,7 @@ function Title({ type, details }: { type: MediaType; details: Details }) {
             Trailer
           </Button>
         )}
+        <LibraryActions item={item} />
       </div>
 
       {details.tagline && <p className="mt-6 text-lg text-ink-2 italic">{details.tagline}</p>}

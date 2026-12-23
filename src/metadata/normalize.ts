@@ -17,6 +17,7 @@ export interface Card {
   votes: number
   /** How many episodes of a series a person's credit covers. */
   episodes?: number
+  genres?: number[]
   /** Department for people, role for credits. */
   note?: string
 }
@@ -41,6 +42,7 @@ export function toCard(item: RawItem, fallback?: CardType): Card | null {
     popularity: item.popularity ?? 0,
     votes: item.vote_count ?? 0,
     ...(item.episode_count && { episodes: item.episode_count }),
+    ...(item.genre_ids?.length && { genres: item.genre_ids }),
     ...(note && { note }),
   }
 }

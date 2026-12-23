@@ -7,7 +7,9 @@ import { Select } from '../../components/ui/Select'
 import { useOnline } from '../../hooks/useOnline'
 import { useDetails } from '../../metadata/queries'
 import { nextEpisode, previousEpisode } from '../../playback/episodes'
-import { keyOf, useProgress } from '../../playback/progress'
+import { recordProgress, setMark } from '../../library/actions'
+import { useLibrary } from '../../library/store'
+import { keyOf } from '../../playback/progress'
 import { PROVIDER_IDS, PROVIDER_OPTIONS, PROVIDERS, type Episode, type Media, type PlayerEvent, type ProviderId } from '../../providers'
 import { useSettings } from '../../settings/store'
 import { useSession } from '../../stores/session'
@@ -43,7 +45,7 @@ function Player(request: PlayRequest) {
   const freshLoad = (media: Media, source: ProviderId, attempt: number, startOver = false) =>
     createLoad(media, source, attempt, {
       settings: useSettings.getState(),
-      entries: useProgress.getState().entries,
+      entries: useLibrary.getState().entries,
       accent: accentColor(),
       startOver,
     })
@@ -110,7 +112,8 @@ function Player(request: PlayRequest) {
 
   const record = (target: Media, position: number, duration: number) => {
     if (request.untracked) return
-    useProgress.getState().record(target, { title: request.title, poster: request.poster, backdrop: request.backdrop }, position, duration)
+    const { title, poster, backdrop, year, rating } = request
+    recordProgress(target, { title, poster, backdrop, year, rating }, position, duration)
   }
 
   const finish = (duration: number) => {
@@ -118,6 +121,10 @@ function Player(request: PlayRequest) {
     if (state.current.ended === key) return
     state.current.ended = key
     record(media, duration, duration)
+    // The last episode aired: the series is watched, until there is more of it.
+    if (current && show && !next && !request.untracked) {
+      setMark('watched', { type: 'tv', id: tvId, title: request.title, poster: request.poster, backdrop: request.backdrop }, true)
+    }
     if (!current || !next) return
     // Leaves the next episode waiting in Continue Watching.
     record({ kind: 'tv', tmdbId: tvId, ...next }, 0, 0)
@@ -145,7 +152,7 @@ function Player(request: PlayRequest) {
         reset()
         return setMedia({ kind: 'tv', tmdbId: tvId, ...event.episode })
       case 'ended': {
-        const entry = useProgress.getState().entries[keyOf(media)]
+        const entry = useLibrary.getState().entries[keyOf(media)]
         return entry ? finish(entry.duration) : undefined
       }
       case 'tracks': {

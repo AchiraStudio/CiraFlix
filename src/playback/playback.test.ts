@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Media } from '../providers'
 import { nextEpisode, previousEpisode } from './episodes'
-import { continueWatching, lastEpisode, resumeAt, sanitizeEntries, withEntry, type Entries, type Watched } from './progress'
+import { continueWatching, keyOf, lastEpisode, resumeAt, sanitizeEntries, type Entries, type Watched } from './progress'
 
 const movie: Media = { kind: 'movie', tmdbId: 1 }
 const episode = (season: number, number: number): Media => ({ kind: 'tv', tmdbId: 2, season, episode: number })
@@ -21,7 +21,7 @@ function watched(media: Media, position: number, updatedAt: number, duration = 1
 }
 
 const store = (...items: [Media, number, number][]): Entries =>
-  items.reduce((all, [media, position, at]) => withEntry(all, media, watched(media, position, at)), {} as Entries)
+  Object.fromEntries(items.map(([media, position, at]) => [keyOf(media), watched(media, position, at)]))
 
 describe('progress', () => {
   it('resumes only something started and not finished', () => {
@@ -41,11 +41,7 @@ describe('progress', () => {
     expect(continueWatching(store([movie, 990, 1]))).toEqual([])
   })
 
-  it('keeps the store bounded and rejects junk', () => {
-    let entries: Entries = {}
-    for (let i = 0; i < 320; i++) entries = withEntry(entries, { kind: 'movie', tmdbId: i }, watched({ kind: 'movie', tmdbId: i }, 50, i))
-    expect(Object.keys(entries)).toHaveLength(300)
-    expect(entries['movie:0']).toBeUndefined()
+  it('rejects junk left in the old store', () => {
     expect(sanitizeEntries({ a: null, b: { type: 'x' }, 'movie:1': watched(movie, 5, 1) })).toHaveProperty('movie:1')
     expect(Object.keys(sanitizeEntries({ a: null, b: { type: 'x' } }))).toEqual([])
   })

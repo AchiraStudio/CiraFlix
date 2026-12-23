@@ -2,12 +2,25 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 /** Built on the native dialog, which traps focus and closes on Escape by itself. */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+  narrow = false,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  /** For questions and short forms. */
+  narrow?: boolean
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     const element = dialog.current
     if (!element?.open) element?.showModal()
+    // Opening focuses the first control, the close button. Forms and questions say which they want.
+    element?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     return () => element?.close()
   }, [])
 
@@ -21,7 +34,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       }}
       // A click on the dialog itself, not its content, is a click on the backdrop.
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      className="m-auto w-[min(60rem,calc(100vw-2rem))] max-w-none rounded-surface border border-line bg-raised p-0 shadow-float"
+      className={`m-auto max-w-none rounded-surface border border-line bg-raised p-0 text-ink shadow-float ${narrow ? 'w-[min(26rem,calc(100vw-2rem))]' : 'w-[min(60rem,calc(100vw-2rem))]'}`}
     >
       <div className="flex items-center justify-between gap-4 py-2 pr-2 pl-4">
         <h2 className="truncate font-semibold">{title}</h2>
