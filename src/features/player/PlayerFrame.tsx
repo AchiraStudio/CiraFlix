@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { PlayerEvent, Provider } from '../../providers'
+import { useSettings } from '../../settings/store'
 
 interface Props {
   provider: Provider
@@ -12,6 +13,8 @@ interface Props {
 /** One source in one iframe. A new `url` replaces the page without leaving full screen or adding history. */
 export function PlayerFrame({ provider, url, frame, onLoad, onEvent }: Props) {
   const [initial] = useState(url)
+  // Read once: the blocker decides when the frame's first page loads.
+  const [name] = useState(() => (useSettings.getState().blockAds ? undefined : 'ciraflix-allow-ads'))
   const showing = useRef(url)
   const handler = useRef(onEvent)
 
@@ -44,6 +47,7 @@ export function PlayerFrame({ provider, url, frame, onLoad, onEvent }: Props) {
       src={initial}
       onLoad={onLoad}
       title={`${provider.name} player`}
+      name={name}
       allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
       allowFullScreen
       className="min-h-0 w-full flex-1 border-0 bg-black"

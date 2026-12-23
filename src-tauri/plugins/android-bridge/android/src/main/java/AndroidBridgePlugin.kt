@@ -50,6 +50,11 @@ class SecretArgs {
 }
 
 @InvokeArg
+class AdBlockingArgs {
+    var enabled: Boolean = true
+}
+
+@InvokeArg
 class InstallArgs {
     lateinit var onProgress: Channel
 }
@@ -62,6 +67,12 @@ class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
     override fun load(webView: WebView) {
         // Posted so it runs after Tauri has installed its own client, which this one wraps.
         webView.post { PlayerWebChromeClient.install(activity, webView) }
+    }
+
+    @Command
+    fun setAdBlocking(invoke: Invoke) {
+        PlayerWebChromeClient.blockAds = invoke.parseArgs(AdBlockingArgs::class.java).enabled
+        invoke.resolve()
     }
 
     @Command

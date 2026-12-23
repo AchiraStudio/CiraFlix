@@ -53,7 +53,7 @@ Consequence: a fully custom CiraFlix player is possible with VidRift. With CineL
 ### Live test on Windows (2026-12-23)
 
 - Both players load from `tauri.localhost`, play, and report progress.
-- **Both open ad pop-ups on click.** VidRift probes with `window.open` on the first click and stops playing if it gets nothing back, which is Tauri's default. The app therefore allows web pop-ups. They open as bare windows with no bridge to the app. Blocking them, or faking the probe, would mean working around how the source is paid for.
+- **Both open ad pop-ups on click** and load ad scripts from changing domains. VidRift probes with `window.open` on the first click and stops playing if it gets nothing back.
 - **Player frames can see Tauri's bridge but cannot use it.** From inside each frame, the app's commands and the window commands were refused.
 - CineLite tries several servers and took up to about a minute to start.
 - Availability differs per title: VidRift had no copy of Big Buck Bunny, Night of the Living Dead, Metropolis or Nosferatu.
@@ -62,9 +62,9 @@ Consequence: a fully custom CiraFlix player is possible with VidRift. With CineL
 
 | Risk | Detail | When to resolve |
 | --- | --- | --- |
-| Android playback | Untested on a device. `PlayerWebChromeClient.kt` opens player pop-ups in their own closable window (without it VidRift says "Remove sandboxing to enable playback") and gives video real full screen. The navigation guard is desktop only. | Before calling Android supported |
-| Ads | Pop-up ads come from third-party ad networks and can be unsavoury. CineLite honours `ads=0` only for its own sites and `localhost`; it is not spoofed. | Accepted: the price of these sources |
-| No sandbox | VidRift refuses to play inside a sandboxed iframe, so ad scripts cannot be restricted that way. | Accepted |
+| Android playback | Untested on a device. `PlayerWebChromeClient.kt` answers player pop-ups with a window that loads nothing (without one VidRift says "Remove sandboxing to enable playback") and gives video real full screen. The navigation guard there also has to let the player frames through. | Before calling Android supported |
+| Ads | Blocked by default (owner's decision): `adblock.js` gives players a dead window and limits their scripts, and native code refuses new windows. It is how these sources are paid for, so they may change their checks to defeat it; the Settings switch is the fallback. | Retest when a source changes |
+| No sandbox | VidRift refuses to play inside a sandboxed iframe, so the ad blocker works from inside the frame instead. | Accepted |
 | IPC exposure on Android | Current WebViews report the sender's origin, so Tauri refuses frames. Very old ones do not, and there a frame may be able to call app commands. No command returns a token. | Test from inside a frame on a device |
 | Health checks | "Reachable" means the server answers, not that a title will play. | Accepted |
 | Legal and distribution | Neither document states that the sources are licensed. Distributing the app could carry copyright liability, and Google Play would likely reject it. | Owner's decision |
@@ -151,6 +151,7 @@ The player screen offers only what the active source can do. With VidRift: play/
 - [x] Full screen, keyboard shortcuts, offline notice, offer of the other source
 - [x] Playback settings: quality, subtitles, audio, autoplay, auto next, resume, skip intro
 - [x] Android pop-up window and video full screen (built by CI, untested on a device)
+- [x] Ad blocker for both players, with a switch (Windows tested; Android untested on a device)
 
 ### M5 Personalization
 

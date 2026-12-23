@@ -30,6 +30,7 @@ export interface Settings {
   autoNext: boolean
   resume: boolean
   skipIntro: boolean
+  blockAds: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -46,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoNext: true,
   resume: true,
   skipIntro: false,
+  blockAds: true,
 }
 
 const oneOf = <T extends string>(options: readonly T[], value: unknown, fallback: T): T =>
@@ -72,6 +74,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     autoNext: flag(raw.autoNext, DEFAULT_SETTINGS.autoNext),
     resume: flag(raw.resume, DEFAULT_SETTINGS.resume),
     skipIntro: flag(raw.skipIntro, DEFAULT_SETTINGS.skipIntro),
+    blockAds: flag(raw.blockAds, DEFAULT_SETTINGS.blockAds),
   }
 }
 

@@ -89,6 +89,12 @@ export const tmdb = {
   removeToken: () => invoke<void>('tmdb_remove_token'),
 }
 
+/** Tells the native side whether to refuse new windows. The frames are told through their own name. */
+export function setAdBlocking(enabled: boolean): void {
+  if (!hasNativeShell) return
+  invoke('set_ad_blocking', { enabled }).catch(report('change ad blocking'))
+}
+
 /** Makes the desktop window follow the player into and out of full screen. */
 export function setWindowFullscreen(fullscreen: boolean): void {
   if (!hasTitleBar) return

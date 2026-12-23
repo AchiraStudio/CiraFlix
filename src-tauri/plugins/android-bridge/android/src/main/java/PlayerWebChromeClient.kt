@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.view.Gravity
 import android.view.View
@@ -18,14 +20,15 @@ import android.webkit.*
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import java.io.ByteArrayInputStream
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * What the embedded players need and Tauri's client does not provide: new
- * windows for their ads (VidRift refuses to play without them) and fullscreen.
- * Everything else is passed on to Tauri's client.
+ * What the embedded players need and Tauri's client does not provide: an answer
+ * when they open a new window (VidRift refuses to play without one) and
+ * fullscreen. Everything else is passed on to Tauri's client.
  */
 class PlayerWebChromeClient(
     private val activity: Activity,
@@ -37,6 +40,10 @@ class PlayerWebChromeClient(
     private var orientationBefore = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     companion object {
+        /** The "Block ads" setting. */
+        @Volatile
+        var blockAds = true
+
         @SuppressLint("SetJavaScriptEnabled")
         fun install(activity: Activity, webView: WebView) {
             val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) webView.webChromeClient else null
@@ -47,13 +54,29 @@ class PlayerWebChromeClient(
         }
     }
 
+    /** Satisfies the player's pop-up check with a window that is never shown and loads nothing. */
+    private fun discard(resultMsg: Message): Boolean {
+        val sink = WebView(activity)
+        sink.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+        }
+        (resultMsg.obj as WebView.WebViewTransport).webView = sink
+        resultMsg.sendToTarget()
+        Handler(Looper.getMainLooper()).postDelayed({ sink.destroy() }, 1000)
+        return true
+    }
+
     /**
-     * A pop-up gets a plain WebView of its own: no Tauri bridge, web pages only,
-     * and nothing on screen until it loads a real page, so the players' blank
-     * test window never flashes.
+     * With the blocker off, a pop-up gets a plain WebView of its own: no Tauri
+     * bridge, web pages only, and nothing on screen until it loads a real page,
+     * so the players' blank test window never flashes.
      */
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+        if (blockAds) return discard(resultMsg)
         val popup = WebView(activity)
         popup.settings.javaScriptEnabled = true
         popup.settings.domStorageEnabled = true

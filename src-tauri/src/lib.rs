@@ -1,3 +1,4 @@
+mod adblock;
 mod commands;
 mod platform;
 mod secrets;
@@ -8,12 +9,10 @@ mod update;
 pub fn run() {
     let builder = tauri::Builder::default();
 
-    // The navigation guard is desktop only: Android's WebView also reports iframe
-    // navigations here, which would break the embedded players.
+    let builder = builder.plugin(platform::navigation_guard());
+
     #[cfg(desktop)]
-    let builder = builder
-        .plugin(platform::navigation_guard())
-        .plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_android_bridge::init());
@@ -26,11 +25,13 @@ pub fn run() {
             // Clipboard access lets the right-click menu's Paste work. Player
             // frames can't use it: they aren't granted `clipboard-read`.
             let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
-                .enable_clipboard_access();
+                .enable_clipboard_access()
+                .initialization_script_for_all_frames(adblock::SCRIPT);
 
             #[cfg(desktop)]
             let window = window.on_new_window(|url, _| {
-                if platform::allows_popup(&url) {
+                // With the blocker on, no new window of any kind is opened.
+                if !adblock::enabled() && platform::allows_popup(&url) {
                     tauri::webview::NewWindowResponse::Allow
                 } else {
                     tauri::webview::NewWindowResponse::Deny
@@ -42,6 +43,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            adblock::set_ad_blocking,
             update::update_check,
             update::update_install,
             tmdb::tmdb_get,

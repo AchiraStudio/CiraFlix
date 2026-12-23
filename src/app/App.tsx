@@ -20,7 +20,7 @@ import { UpdateModal } from '../features/updates/UpdateModal'
 import { useUpdatePrompt } from '../features/updates/useUpdatePrompt'
 import { useUpdateSchedule } from '../features/updates/useUpdateSchedule'
 import { queryClient } from '../metadata/queries'
-import { hasTitleBar, setWindowFullscreen } from '../platform'
+import { hasTitleBar, setAdBlocking, setWindowFullscreen } from '../platform'
 import type { MotionPref } from '../settings/schema'
 import { useSettings } from '../settings/store'
 import { useAppearance } from '../settings/useAppearance'
@@ -88,6 +88,9 @@ export function App() {
   useUpdateSchedule()
   const prompting = useUpdatePrompt()
   const motionPref = useSettings((s) => s.motion)
+  const blockAds = useSettings((s) => s.blockAds)
+
+  useEffect(() => setAdBlocking(blockAds), [blockAds])
 
   // A player going full screen fills the page; the window has to follow.
   useEffect(() => {

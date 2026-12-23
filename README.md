@@ -10,11 +10,21 @@ Browse and search films, series and people from TMDB, watch through two streamin
 
 VidRift and CineLite are third-party embedded players. Pick the default in **Settings**, or switch from the player.
 
-- **Both open ad pop-ups** when you click in the player. VidRift will not play if they are blocked, so the app allows them.
+- **Both are paid for by ads.** CiraFlix blocks them by default; see below.
 - A source may not carry a title. Switch source from the player.
 - Keyboard shortcuts work with VidRift once you have clicked inside the player: `K` or space, arrow keys. `F` full screen, `N` next episode, `Esc` back.
 - Neither states that its content is licensed. Check what applies where you are.
 - Playback has been tested on Windows only.
+
+## Ad blocker
+
+On by default, with a switch under **Settings, Streaming source**. It works inside the two players:
+
+- **Pop-ups:** the player is handed a window that goes nowhere, so nothing opens. VidRift refuses to play if opening a window simply fails.
+- **Ad scripts:** a player page may run only its own scripts, Cloudflare's check and Google's cast library.
+- **Redirects:** links and forms aimed at another window do nothing, and the app window cannot be sent to another site.
+
+The browser may still download an ad script before refusing to run it. The sources can change their pages to get round this; if one stops playing, turn the switch off.
 
 ## TMDB
 

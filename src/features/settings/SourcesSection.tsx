@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
+import { Switch } from '../../components/ui/Switch'
 import { PROVIDER_IDS, PROVIDER_OPTIONS, PROVIDERS, type ProviderId } from '../../providers'
 import { checkReachable, type Reachability } from '../../providers/reachable'
 import { useSettings } from '../../settings/store'
@@ -21,6 +22,7 @@ function describe(status: Reachability): string {
 export function SourcesSection() {
   const source = useSettings((s) => s.source)
   const update = useSettings((s) => s.update)
+  const blockAds = useSettings((s) => s.blockAds)
   const play = usePlay()
   const [statuses, setStatuses] = useState<Statuses>(checking)
 
@@ -36,8 +38,11 @@ export function SourcesSection() {
 
   return (
     <SettingsSection title="Streaming source">
-      <SettingsRow label="Default source" hint="Both show ads in pop-up windows when you click in the player.">
+      <SettingsRow label="Default source" hint="Third-party players. Switch from the player if one lacks a title.">
         <SegmentedControl label="Default source" value={source} onChange={(value) => update({ source: value })} options={PROVIDER_OPTIONS} />
+      </SettingsRow>
+      <SettingsRow label="Block ads" hint="Stops the players' pop-ups and ad scripts. Turn off if a source stops working.">
+        <Switch label="Block ads" checked={blockAds} onChange={(value) => update({ blockAds: value })} />
       </SettingsRow>
       {PROVIDER_IDS.map((id) => (
         <SettingsRow key={id} label={PROVIDERS[id].name} hint={`${describe(statuses[id])} ${PROVIDERS[id].summary}`}>

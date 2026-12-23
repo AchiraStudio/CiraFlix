@@ -1,4 +1,5 @@
-//! The Android side of CiraFlix: self-updates and secret storage. The plugin
+//! The Android side of CiraFlix: self-updates, secret storage and the ad
+//! blocker's switch. The plugin
 //! grants no permissions, so only the app's Rust code can call it, never the web
 //! layer. The release URL is also fixed in the Kotlin code.
 #![cfg(target_os = "android")]
@@ -22,6 +23,11 @@ pub struct Release {
 #[serde(rename_all = "camelCase")]
 struct InstallArgs<T> {
     on_progress: Channel<T>,
+}
+
+#[derive(Serialize)]
+struct AdBlockingArgs {
+    enabled: bool,
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
@@ -80,5 +86,12 @@ pub fn remove_secret<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     app.state::<Bridge<R>>()
         .0
         .run_mobile_plugin::<()>("removeSecret", ())
+        .map_err(|error| error.to_string())
+}
+
+pub fn set_ad_blocking<R: Runtime>(app: &AppHandle<R>, enabled: bool) -> Result<(), String> {
+    app.state::<Bridge<R>>()
+        .0
+        .run_mobile_plugin::<()>("setAdBlocking", AdBlockingArgs { enabled })
         .map_err(|error| error.to_string())
 }

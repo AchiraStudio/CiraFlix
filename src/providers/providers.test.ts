@@ -93,6 +93,16 @@ describe('player messages', () => {
   })
 })
 
+it('covers every source in the ad blocker and the navigation guard', () => {
+  const blocker = readFileSync('src-tauri/src/adblock.js', 'utf8')
+  const guard = readFileSync('src-tauri/src/platform.rs', 'utf8')
+  for (const id of PROVIDER_IDS) {
+    const { host } = new URL(PROVIDERS[id].origin)
+    expect(blocker).toContain(`'${host}'`)
+    expect(guard).toContain(`"${host}"`)
+  }
+})
+
 it('allows every source in the content security policy', () => {
   const { csp } = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.security as { csp: string }
   const directive = (name: string) => csp.split(';').find((part) => part.trim().startsWith(`${name} `)) ?? ''
