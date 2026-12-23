@@ -8,7 +8,7 @@ Cinematic artwork first, quiet chrome around it, frosted glass only on what floa
 - **Peacock-style and Cinevia mobile concepts:** floating bottom bar with a labelled active pill, orange for the chosen item, chip filters.
 - **Serivia desktop concept:** poster rows with year and rating underneath, continue-watching cards with progress, metadata chips on the hero.
 
-No logos, names or artwork from the references are reused. The CiraFlix mark is an open "C" ring with an orange point.
+No logos, names or artwork from the references are reused. The CiraFlix mark is an open blue "C" around an orange play triangle, on a white tile (`app-icon.svg`). After changing it, regenerate the icons with `npx tauri icon app-icon.json`; Android uses the padded `app-icon-android.svg`.
 
 ## Color
 
