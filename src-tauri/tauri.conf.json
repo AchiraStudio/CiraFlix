@@ -41,7 +41,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4NDlBNDA0NkFENjI2QUUKUldTdUp0WnFCS1JKS05kZ1ZaNUNuazJSd25kL0FiRFV3T09ORWJTazVEWStmMkNXOFBLZmpPdEsK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIzQkQ1OTU4OTE3Q0U5RTMKUldUajZYeVJXRm05czJZNTVVTzhDay92UVRMUjRTaXlxckhqZzlWWUMzMDcrOW5wWFJBMWwwaGgK",
       "endpoints": [
         "https://github.com/AchiraStudio/CiraFlix/releases/latest/download/latest.json"
       ],
