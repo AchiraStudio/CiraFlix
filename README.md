@@ -26,7 +26,7 @@ Repository secrets used by the workflow:
 The app checks on launch and after every 30 minutes of use, and never interrupts playback.
 
 - **Windows:** the signed installer runs silently and reopens the app.
-- **Android:** the APK is checked against its SHA-256 and the signing key. The first update asks permission to install apps. From Android 12 later updates apply without a dialog; open the app again afterwards.
+- **Android:** the APK is checked against its SHA-256 and the signing key. The first update asks permission to install apps. On Android 12 and newer, later updates are designed to apply without a dialog; open the app again afterwards. The Android path has not been tested on a device yet.
 
 ## Requirements
 
