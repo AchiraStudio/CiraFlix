@@ -67,3 +67,13 @@ export function watchMaximized(onChange: (maximized: boolean) => void): () => vo
   const listener = appWindow.onResized(() => void read())
   return () => void listener.then((unlisten) => unlisten())
 }
+
+export const hasNativeShell = isTauri()
+
+/** The token is stored and used by the native side and never comes back here. */
+export const tmdb = {
+  hasToken: () => invoke<boolean>('tmdb_has_token'),
+  saveToken: (token: string) => invoke<void>('tmdb_save_token', { token }),
+  verify: () => invoke<void>('tmdb_verify_token'),
+  removeToken: () => invoke<void>('tmdb_remove_token'),
+}

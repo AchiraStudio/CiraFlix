@@ -8,7 +8,7 @@ describe('sanitizeSettings', () => {
   })
 
   it('keeps valid fields and replaces invalid ones', () => {
-    expect(sanitizeSettings({ theme: 'light', lead: 'purple', glass: 400, pinNav: 'yes' })).toEqual({
+    expect(sanitizeSettings({ theme: 'light', lead: 'purple', glass: 400, pinNav: 'yes', source: 'nowhere' })).toEqual({
       ...DEFAULT_SETTINGS,
       theme: 'light',
       glass: 100,

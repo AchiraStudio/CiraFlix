@@ -13,7 +13,8 @@ export const useSettings = create<SettingsStore>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       update: (patch) => set(patch),
-      reset: () => set(DEFAULT_SETTINGS),
+      // Appearance only: the chosen source is kept.
+      reset: () => set((current) => ({ ...DEFAULT_SETTINGS, source: current.source })),
     }),
     {
       name: 'ciraflix.settings',

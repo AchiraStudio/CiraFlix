@@ -8,7 +8,7 @@ Last updated: 2026-12-23
 | --- | --- |
 | M1 Foundation | Done on Windows. Android project not generated yet (see [Android](#android)). |
 | Releases and auto-update (added before M2) | Built. See [Releases](#releases-and-auto-update). |
-| M2 Streaming providers | Not started |
+| M2 Streaming providers | Done on Windows. Neither player has been tried on Android. |
 | M3 TMDB and discovery | Not started |
 | M4 Playback | Not started |
 | M5 Personalization | Not started |
@@ -31,7 +31,7 @@ The most important finding: **both sources are embeddable web players, not APIs.
 - CiraFlix does not decode video. Formats and codecs are up to each embed page and the system WebView (both pages ship hls.js, so HLS is likely).
 - We do not extract stream URLs from either site. Neither documents that, so it is not a supported capability.
 
-### Capability matrix (from the docs, not yet tested live)
+### Capability matrix (from the docs)
 
 | Capability | VidRift | CineLite |
 | --- | --- | --- |
@@ -48,24 +48,32 @@ The most important finding: **both sources are embeddable web players, not APIs.
 | Skip intro | `autoskip=1` | not documented |
 | Hide its controls | `hide=` list | no |
 
-Consequence: a fully custom CiraFlix player is possible with VidRift. With CineLite, its own controls must stay, with our chrome limited to back, title and episode. The UI will read capability flags and never offer a control the active source cannot perform.
+Consequence: a fully custom CiraFlix player is possible with VidRift. With CineLite, its own controls must stay, with our chrome limited to back, title and episode. The player screen must never offer a control the active source cannot perform.
+
+### Live test on Windows (2026-12-23)
+
+- Both players load from `tauri.localhost`, play, and report progress.
+- **Both open ad pop-ups on click.** VidRift probes with `window.open` on the first click and stops playing if it gets nothing back, which is Tauri's default. The app therefore allows web pop-ups. They open as bare windows with no bridge to the app. Blocking them, or faking the probe, would mean working around how the source is paid for.
+- **Player frames can see Tauri's bridge but cannot use it.** From inside each frame, the app's commands and the window commands were refused.
+- CineLite tries several servers and took up to about a minute to start.
+- Availability differs per title: VidRift had no copy of Big Buck Bunny, Night of the Living Dead, Metropolis or Nosferatu.
 
 ### Constraints and risks
 
 | Risk | Detail | When to resolve |
 | --- | --- | --- |
-| Embedding from the app origin | The app runs at `tauri.localhost`. VidRift says it checks the embedding page on some visits; CineLite loads Cloudflare Turnstile. Either could refuse or degrade. | Live test first thing in M2 |
-| Ads | CineLite loads a Monetag pop-under script. `ads=0` is honoured only for CineLite parents and `localhost`, so a dev build may look clean while release does not. VidRift states "a single ad". | M4: decide pop-up handling |
-| No sandbox | VidRift refuses to play inside a sandboxed iframe, so ad scripts cannot be restricted that way. The Rust navigation guard stops top-level redirects on desktop only. | M4 |
-| IPC exposure on Android | Tauri cannot tell iframe requests from the window's own on Android. Keep native commands minimal and harmless, and test from inside a provider frame. | M4, before any command writes data |
-| Health checks | Fetching a VidRift `/embed/*` URL by script returns 403, so status checks must use the site root, from Rust (no CORS). A reachable site does not prove a title will play. | M2 |
+| Android playback | Untested. Android WebView handles `window.open` differently: a pop-up may load over the player or the app, and VidRift's probe may fail. The navigation guard is desktop only. | Before calling Android supported |
+| Ads | Pop-up ads come from third-party ad networks and can be unsavoury. CineLite honours `ads=0` only for its own sites and `localhost`; it is not spoofed. | Accepted: the price of these sources |
+| No sandbox | VidRift refuses to play inside a sandboxed iframe, so ad scripts cannot be restricted that way. | Accepted |
+| IPC exposure on Android | Tauri cannot tell iframe requests from the window's own on Android, so a frame there may be able to call app commands, including removing or replacing the saved TMDB token. No command returns it. | M4, test from inside a frame on a device |
+| Health checks | "Reachable" means the server answers, not that a title will play. | Accepted |
 | Legal and distribution | Neither document states that the sources are licensed. Distributing the app could carry copyright liability, and Google Play would likely reject it. | Owner's decision |
 
 ### Spec items that need adjusting
 
 - **Trending searches:** TMDB has no such endpoint. Show trending titles instead.
 - **Recently Added:** TMDB has no "added to source" feed, and neither source lists its catalogue. Use recent release date, labelled as such.
-- **TMDB key:** you need your own (free) TMDB API read token. CineLite's script bundle contains a key; it is not ours and will not be used. TMDB also requires attribution in the About screen.
+- **TMDB key:** each install needs its own (free) TMDB API read token, entered in Settings. Anything built into a public installer can be extracted, encrypted or not, so none is. CineLite's script bundle contains a key; it is not ours and will not be used. TMDB also requires attribution in the About screen.
 
 ## Architecture
 
@@ -78,37 +86,29 @@ src/
   platform/     the only code that talks to Tauri       (M1)
   stores/ hooks/                                        (M1)
   providers/    vidrift, cinelite, registry             (M2)
+  features/player/  the player screen                   (M2, grows in M4)
   metadata/     TMDB client and query hooks             (M3)
-  playback/     player screen, controls                 (M4)
   database/ recommendations/                            (M5)
-src-tauri/      commands, navigation guard; later health checks, TMDB, SQLite
+src-tauri/      commands, window guards, token vault, TMDB; later SQLite
 ```
 
 Folders are created when they get real code.
 
-### Provider interface (planned for M2)
+### Provider interface
 
-```ts
-interface Provider {
-  id: 'vidrift' | 'cinelite'
-  name: string
-  origin: string
-  capabilities: ReadonlySet<Capability>
-  playback(request: PlayRequest): { kind: 'iframe'; src: string }
-  parseEvent(event: MessageEvent): PlayerEvent | null   // checks origin
-  command(command: PlayerCommand): unknown | null       // null = unsupported
-}
-```
+`src/providers/types.ts`: a provider builds the embed address for a title and turns the page's messages into `progress`, `unplayable` or `exit`. A message is accepted only from the player's own frame and origin. Controls (play, pause, seek) join the interface in M4, for the source that supports them.
 
-Resolution (`playback`) is separate from rendering, so a future source that returns a direct stream adds a new `kind`, not a new UI.
+To add a source: implement `Provider`, list it in `providers/index.ts` and add its origin to `frame-src` and `connect-src`. A test fails if the CSP is missing one.
 
 ### Decisions
 
 - **react-router** for navigation. Its history integration is what makes Android's back button work. Tabs replace each other, so back goes tab, then Home, then exit.
 - **Settings in `localStorage`** for now, with per-field validation. They move to SQLite in M5.
 - **Libraries are added when used.** TanStack Query arrives in M3, SQLite in M5.
-- **TMDB requests will go through Rust** (M3), so caching and retries live in one place.
-- **CSP is closed.** `frame-src` for the two players is added in M4, image hosts in M3.
+- **TMDB requests go through Rust**, so the token never reaches the web layer and caching lives in one place.
+- **The token is kept by the OS:** Windows Credential Manager, or AES-GCM under an Android Keystore key.
+- **Source status is checked from the webview**, the same network path the player uses.
+- **CSP is closed** except for the two player origins. Image hosts are added in M3.
 
 ## Milestones
 
@@ -123,21 +123,25 @@ Resolution (`playback`) is separate from rendering, so a future source that retu
 - [x] Type check, lint, 13 frontend tests, 3 Rust tests, Clippy
 - [ ] Android: run `scripts/setup-android.ps1`, then build and test on a device
 
-### M2 Providers
+### M2 Providers (done on Windows)
 
-- [ ] Live-test both embeds inside the app (the go / no-go for everything else)
-- [ ] Provider interface, VidRift and CineLite implementations, unit tests for URLs and event parsing
-- [ ] Settings: active source, status, refresh, retry, clear errors
+- [x] Live-test both embeds inside the app
+- [x] Provider interface, VidRift and CineLite implementations, unit tests for URLs and event parsing
+- [x] Settings: default source, server status, check again, test playback
+- [x] Player screen: switch source, reload, messages for "no copy" and "nothing has played"
+- [x] TMDB token entry, verification and secure storage (brought forward from M3)
+- [ ] Try both players on a real Android device
 
 ### M3 TMDB and discovery
 
-- [ ] Token entry, Rust TMDB client, caching, pagination
+- [ ] Rust TMDB client, caching, pagination; API notes are in the local `tmdb.md`
 - [ ] Home hero and rows, Discover with TMDB filters, Search, details, seasons, people
 
 ### M4 Playback
 
-- [ ] Player screen driven by capability flags, resume, next episode, error and offline states
-- [ ] Pop-up and IPC hardening
+- [ ] Resume, next episode, VidRift controls, fullscreen, offline state
+- [ ] Offer the other source when a title has no copy
+- [ ] Android pop-up and IPC hardening
 
 ### M5 Personalization
 
@@ -152,10 +156,10 @@ Resolution (`playback`) is separate from rendering, so a future source that retu
 
 - [x] GitHub Actions release on push to `main`, `yyyy-mm-revision` versions
 - [x] Desktop: Tauri updater, signed, silent NSIS install
-- [x] Android: local plugin `src-tauri/plugins/apk-installer` using PackageInstaller
+- [x] Android: local plugin `src-tauri/plugins/android-bridge` using PackageInstaller
 - [x] Compact update dialog, checks on launch and every 30 minutes of use
 - [x] Custom title bar on desktop
-- [ ] The player must set `watching` in `src/stores/session.ts` (M4), or the dialog could appear during playback
+- [x] The player sets `watching`, so the dialog waits until you leave it
 - [x] Windows update tested end to end (local 0.1.0 to published 2026-12-1: silent install, reopened)
 - [ ] Test install and update on a real Android device
 

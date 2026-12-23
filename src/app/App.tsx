@@ -7,6 +7,7 @@ import { Toaster } from '../components/ui/Toaster'
 import { DiscoverPage } from '../features/discover/DiscoverPage'
 import { HomePage } from '../features/home/HomePage'
 import { LibraryPage } from '../features/library/LibraryPage'
+import { PlayerPage } from '../features/player/PlayerPage'
 import { SearchPage } from '../features/search/SearchPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { UpdateModal } from '../features/updates/UpdateModal'
@@ -25,6 +26,13 @@ const REDUCED_MOTION: Record<MotionPref, 'user' | 'always' | 'never'> = {
 
 function Screens() {
   const location = useLocation()
+  // Outside the animated page: the player fills the window and has its own header.
+  if (location.pathname === '/play')
+    return (
+      <ErrorBoundary>
+        <PlayerPage />
+      </ErrorBoundary>
+    )
   return (
     <AnimatePresence mode="wait" initial={false}>
       {/* One scroll container per screen, so each opens at the top. */}
@@ -51,6 +59,10 @@ function Screens() {
   )
 }
 
+function Nav() {
+  return useLocation().pathname === '/play' ? null : <FloatingNav />
+}
+
 export function App() {
   useAppearance()
   useUpdateSchedule()
@@ -64,7 +76,7 @@ export function App() {
         {/* Inert while the update dialog is up, so focus and clicks stay in it. */}
         <div inert={prompting} className="contents">
           <Screens />
-          <FloatingNav />
+          <Nav />
         </div>
         {hasTitleBar && <TitleBar dimmed={prompting} />}
         <Toaster />

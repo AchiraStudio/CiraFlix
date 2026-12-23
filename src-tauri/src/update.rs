@@ -83,7 +83,7 @@ mod platform {
         if cfg!(debug_assertions) {
             return Ok(None);
         }
-        let release = spawn_blocking(move || tauri_plugin_apk_installer::check(&app))
+        let release = spawn_blocking(move || tauri_plugin_android_bridge::check(&app))
             .await
             .map_err(|e| e.to_string())??;
         Ok(release.version.map(|version| UpdateInfo {
@@ -93,7 +93,7 @@ mod platform {
     }
 
     pub async fn install(app: AppHandle, on_progress: Channel<Progress>) -> Result<(), String> {
-        spawn_blocking(move || tauri_plugin_apk_installer::install(&app, on_progress))
+        spawn_blocking(move || tauri_plugin_android_bridge::install(&app, on_progress))
             .await
             .map_err(|e| e.to_string())?
     }

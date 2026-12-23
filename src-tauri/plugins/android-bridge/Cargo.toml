@@ -1,9 +1,9 @@
 [package]
-name = "tauri-plugin-apk-installer"
+name = "tauri-plugin-android-bridge"
 version = "0.1.0"
-description = "Updates the CiraFlix Android app from its GitHub releases"
+description = "The Android side of CiraFlix: self-updates and secret storage"
 edition = "2021"
-links = "tauri-plugin-apk-installer"
+links = "tauri-plugin-android-bridge"
 
 [dependencies]
 tauri = { version = "2" }

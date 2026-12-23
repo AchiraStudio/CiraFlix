@@ -1,3 +1,5 @@
+import { PROVIDER_IDS, type ProviderId } from '../providers'
+
 export const THEMES = ['system', 'light', 'dark'] as const
 export const LEADS = ['sky', 'tangerine'] as const
 export const MOTION_PREFS = ['system', 'reduced', 'full'] as const
@@ -13,6 +15,8 @@ export interface Settings {
   /** Frosted glass strength, 0 (solid) to 100. */
   glass: number
   pinNav: boolean
+  /** The streaming source used when something is played. */
+  source: ProviderId
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -21,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: 'system',
   glass: 70,
   pinNav: false,
+  source: 'vidrift',
 }
 
 const oneOf = <T extends string>(options: readonly T[], value: unknown, fallback: T): T =>
@@ -36,6 +41,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     motion: oneOf(MOTION_PREFS, raw.motion, DEFAULT_SETTINGS.motion),
     glass: Math.round(Math.min(100, Math.max(0, glass))),
     pinNav: raw.pinNav === true,
+    source: oneOf(PROVIDER_IDS, raw.source, DEFAULT_SETTINGS.source),
   }
 }
 

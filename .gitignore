@@ -18,6 +18,7 @@ keystore.properties
 .ui-reference/
 cinelite.md
 vidrift.md
+tmdb.md
 
 *.key
 *.p12

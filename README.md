@@ -2,9 +2,24 @@
 
 Movie and series app for Windows and Android. Tauri 2, Rust, React, TypeScript.
 
-The current build is the foundation: shell, themes, navigation and automatic updates. There is no catalogue or playback yet; see [plan.md](plan.md).
+The current build has the shell, themes, automatic updates and the two streaming sources. There is no catalogue yet, so the only thing to play is the test film in Settings; see [plan.md](plan.md).
 
 **Download:** [Windows installer](https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-windows-x64-setup.exe) · [Android APK](https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-android.apk) · [Website](https://achirastudio.github.io/CiraFlix/)
+
+## Streaming sources
+
+VidRift and CineLite are third-party embedded players. Pick the default in **Settings**, where **Test** plays a sample film.
+
+- **Both open ad pop-ups** when you click in the player. VidRift will not play if they are blocked, so the app allows them.
+- A source may not carry a title. Switch source from the player.
+- Neither states that its content is licensed. Check what applies where you are.
+- Playback has been tested on Windows only.
+
+## TMDB token
+
+Browsing and search (coming next) use [TMDB](https://www.themoviedb.org/). Create a free account, copy the **API Read Access Token** from its API settings and save it under **Settings, Movie database**. It is stored in Windows Credential Manager or under the Android Keystore, and used only by the app's native side. No token is included in the app or this repository.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Releases
 

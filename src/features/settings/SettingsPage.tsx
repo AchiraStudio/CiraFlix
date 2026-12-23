@@ -7,6 +7,8 @@ import { useSettings } from '../../settings/store'
 import { useToasts } from '../../stores/toast'
 import { AboutSection } from './AboutSection'
 import { SettingsRow, SettingsSection } from './SettingsSection'
+import { SourcesSection } from './SourcesSection'
+import { TmdbSection } from './TmdbSection'
 
 export function SettingsPage() {
   const settings = useSettings()
@@ -15,6 +17,9 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Settings" />
+
+      <SourcesSection />
+      <TmdbSection />
 
       <SettingsSection title="Appearance">
         <SettingsRow label="Theme" hint="System follows your device.">

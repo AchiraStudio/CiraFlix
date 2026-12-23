@@ -1,4 +1,4 @@
-package com.ciraflix.apkinstaller
+package com.ciraflix.bridge
 
 import android.app.Activity
 import android.app.PendingIntent
@@ -10,6 +10,9 @@ import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -21,12 +24,29 @@ import app.tauri.plugin.Plugin
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
 import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 // Fixed here on purpose: the web layer cannot influence what is downloaded.
 private const val RELEASES = "https://github.com/AchiraStudio/CiraFlix/releases"
 private const val MANIFEST_URL = "$RELEASES/latest/download/android.json"
-private const val STATUS_ACTION = "com.ciraflix.apkinstaller.STATUS"
+private const val STATUS_ACTION = "com.ciraflix.bridge.STATUS"
+
+// The token is encrypted with a key that never leaves the Android Keystore.
+private const val KEY_ALIAS = "ciraflix.secrets"
+private const val SECRETS_FILE = "ciraflix.secrets"
+private const val SECRET_NAME = "tmdb"
+private const val CIPHER = "AES/GCM/NoPadding"
+private const val IV_BYTES = 12
+
+@InvokeArg
+class SecretArgs {
+    lateinit var value: String
+}
 
 @InvokeArg
 class InstallArgs {
@@ -36,7 +56,7 @@ class InstallArgs {
 private class Release(val version: String, val notes: String, val url: String, val sha256: String)
 
 @TauriPlugin
-class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
+class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun check(invoke: Invoke) = inBackground(invoke) {
@@ -85,6 +105,54 @@ class ApkInstallerPlugin(private val activity: Activity) : Plugin(activity) {
                 if (!committed) installer.abandonSession(sessionId)
             }
         }
+    }
+
+    @Command
+    fun saveSecret(invoke: Invoke) = inBackground(invoke) {
+        val value = invoke.parseArgs(SecretArgs::class.java).value
+        val cipher = Cipher.getInstance(CIPHER)
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val sealed = cipher.iv + cipher.doFinal(value.toByteArray())
+        val saved = secrets().edit().putString(SECRET_NAME, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
+        check(saved) { "Android could not save the token" }
+        invoke.resolve()
+    }
+
+    @Command
+    fun readSecret(invoke: Invoke) = inBackground(invoke) {
+        val result = JSObject()
+        secrets().getString(SECRET_NAME, null)?.let { stored ->
+            // A backup restored onto another phone has the text but not the key.
+            // Treat that as "no token" so it can simply be entered again.
+            runCatching {
+                val sealed = Base64.decode(stored, Base64.NO_WRAP)
+                val cipher = Cipher.getInstance(CIPHER)
+                cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, sealed, 0, IV_BYTES))
+                result.put("value", String(cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)))
+            }
+        }
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun removeSecret(invoke: Invoke) = inBackground(invoke) {
+        check(secrets().edit().remove(SECRET_NAME).commit()) { "Android could not remove the token" }
+        invoke.resolve()
+    }
+
+    private fun secrets() = activity.getSharedPreferences(SECRETS_FILE, Context.MODE_PRIVATE)
+
+    private fun secretKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build()
+        )
+        return generator.generateKey()
     }
 
     private fun inBackground(invoke: Invoke, work: () -> Unit) {

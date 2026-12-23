@@ -21,6 +21,14 @@ fn is_app_url(url: &Url, dev: bool) -> bool {
     }
 }
 
+/// The players show their ads in pop-ups, and VidRift stops playing when the
+/// pop-up is refused. The window that opens is a bare webview with no access to
+/// the app; only web pages (and the blank page the player probes with) may load.
+#[cfg(desktop)]
+pub fn allows_popup(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https") || url.as_str() == "about:blank"
+}
+
 #[cfg(all(test, desktop))]
 mod tests {
     use super::*;
@@ -47,5 +55,15 @@ mod tests {
         assert!(!allowed("https://example.com/", false));
         assert!(!allowed("https://tauri.localhost.example.com/", false));
         assert!(!allowed("data:text/html,hi", false));
+    }
+
+    #[test]
+    fn popups_are_limited_to_web_pages() {
+        let popup = |url| allows_popup(&Url::parse(url).unwrap());
+        assert!(popup("https://ads.example/offer"));
+        assert!(popup("about:blank"));
+        assert!(!popup("file:///C:/Windows/win.ini"));
+        assert!(!popup("data:text/html,hi"));
+        assert!(!popup("ms-settings:privacy"));
     }
 }
