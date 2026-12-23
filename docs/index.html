@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CiraFlix for Windows and Android</title>
+  <meta name="description" content="Download CiraFlix, a movie and series app for Windows and Android that keeps itself up to date.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root { --bg: #ecf2f8; --surface: #fff; --ink: #0c1521; --ink-2: #3e4d62; --line: rgb(12 21 33 / .11); --sky: #43bdf7; --sky-ink: #03202f; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #090e15; --surface: #121a26; --ink: #f2f6fc; --ink-2: #b6c3d6; --line: rgb(255 255 255 / .1); --sky: #6dcdff; }
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+    main { width: 100%; max-width: 34rem; padding: 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+    img { display: block; width: 56px; height: 56px; }
+    h1 { margin-top: 20px; font-size: clamp(28px, 7vw, 40px); line-height: 1.1; letter-spacing: -.02em; }
+    p { margin-top: 12px; color: var(--ink-2); }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    a.button { padding: 12px 20px; border-radius: 12px; border: 1px solid var(--line); color: inherit; font-weight: 600; text-decoration: none; }
+    a.primary { background: var(--sky); border-color: var(--sky); color: var(--sky-ink); }
+    small { display: block; margin-top: 24px; color: var(--ink-2); }
+    small a { color: inherit; }
+    a:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icon.svg" alt="" width="56" height="56">
+    <h1>CiraFlix</h1>
+    <p>A movie and series app for Windows and Android. It is in early development: the app shell, themes and automatic updates work, and there is no catalogue or playback yet.</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-windows-x64-setup.exe">Download for Windows</a>
+      <a class="button" href="https://github.com/AchiraStudio/CiraFlix/releases/latest/download/CiraFlix-android.apk">Download for Android</a>
+    </div>
+    <small>
+      The Windows installer is not code-signed, so SmartScreen may warn you the first time. On Android, allow your browser to install the APK.
+      <br><a href="https://github.com/AchiraStudio/CiraFlix/releases">All releases</a> · <a href="https://github.com/AchiraStudio/CiraFlix">Source code</a>
+    </small>
+  </main>
+</body>
+</html>
