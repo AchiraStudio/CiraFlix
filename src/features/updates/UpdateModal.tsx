@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { isAndroid, type UpdateProgress } from '../../platform'
+import { useCloseOnBack } from '../../platform/back'
 import { useUpdates } from './store'
 import { formatVersion } from './version'
 
@@ -17,6 +18,8 @@ function Card() {
   const { update, busy, progress, installError, install, dismiss } = useUpdates()
   const [showNotes, setShowNotes] = useState(false)
   const card = useRef<HTMLDivElement>(null)
+  // Back never cancels an install part way; it just does nothing then.
+  useCloseOnBack(() => !busy && dismiss())
 
   // Take focus while open and hand it back on close.
   useEffect(() => {

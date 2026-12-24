@@ -1,5 +1,13 @@
 import type { Episode, Media } from '../providers'
 
+/** Seconds as 4:07 or 1:02:03. */
+export function clock(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds))
+  const h = Math.floor(whole / 3600)
+  const m = String(Math.floor((whole % 3600) / 60)).padStart(h ? 2 : 1, '0')
+  return `${h ? `${h}:` : ''}${m}:${String(whole % 60).padStart(2, '0')}`
+}
+
 /** How far into something the viewer got. */
 export interface Watched {
   type: 'movie' | 'tv'

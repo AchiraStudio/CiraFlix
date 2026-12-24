@@ -20,7 +20,9 @@ function Picker({ item, onClose }: { item: Saveable; onClose: () => void }) {
     setName('')
   }
 
-  const list = Object.values(collections).sort((a, b) => a.name.localeCompare(b.name))
+  const list = Object.values(collections)
+    .filter((c) => !c.archived || key in (items[c.id] ?? {}))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
   return (
     <Dialog title={`Collections for ${item.title}`} onClose={onClose} narrow>

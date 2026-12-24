@@ -3,11 +3,18 @@
 
 use rusqlite::{params, Connection, Row};
 use serde::{Deserialize, Serialize};
-use std::{path::Path, sync::Mutex};
+use std::{
+    path::Path,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
 use tauri::State;
 
+pub mod sync;
+
 /// Each entry upgrades the database by one version. Only ever append.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE title (
         type     TEXT    NOT NULL CHECK (type IN ('movie', 'tv')),
         id       INTEGER NOT NULL,
@@ -58,7 +65,44 @@ const MIGRATIONS: &[&str] = &["
         PRIMARY KEY (collection, type, id),
         FOREIGN KEY (type, id) REFERENCES title (type, id)
     );
-"];
+",
+    "
+    ALTER TABLE title ADD COLUMN genres TEXT;
+    ALTER TABLE title ADD COLUMN runtime INTEGER;
+    ALTER TABLE collection ADD COLUMN description TEXT NOT NULL DEFAULT '';
+    ALTER TABLE collection ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE item ADD COLUMN position REAL;
+    CREATE TABLE note (
+        type    TEXT    NOT NULL,
+        id      INTEGER NOT NULL,
+        rating  INTEGER CHECK (rating BETWEEN 1 AND 10),
+        body    TEXT    NOT NULL CHECK (length(body) <= 4000),
+        spoiler INTEGER NOT NULL,
+        at      INTEGER NOT NULL,
+        PRIMARY KEY (type, id),
+        FOREIGN KEY (type, id) REFERENCES title (type, id)
+    );
+",
+    "
+    CREATE TABLE setting (
+        name  TEXT    PRIMARY KEY,
+        value TEXT    NOT NULL,
+        at    INTEGER NOT NULL
+    );
+    CREATE TABLE outbox (
+        kind    TEXT    NOT NULL,
+        key     TEXT    NOT NULL,
+        data    TEXT    NOT NULL,
+        deleted INTEGER NOT NULL,
+        at      INTEGER NOT NULL,
+        PRIMARY KEY (kind, key)
+    );
+    CREATE TABLE sync (
+        name  TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+",
+];
 
 /// Recently viewed pages kept.
 const VIEW_LIMIT: u32 = 200;
@@ -72,6 +116,10 @@ pub struct Title {
     backdrop: Option<String>,
     year: Option<i64>,
     rating: Option<f64>,
+    /// TMDB genre ids, comma separated.
+    genres: Option<String>,
+    /// Minutes: the film, or one episode.
+    runtime: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
@@ -106,6 +154,10 @@ pub struct Collection {
     id: String,
     name: String,
     at: i64,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    archived: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
@@ -113,6 +165,27 @@ pub struct Item {
     collection: String,
     r#type: String,
     id: i64,
+    at: i64,
+    /// Where the viewer moved it to; unmoved items have none.
+    position: Option<f64>,
+}
+
+/// What the viewer thinks of a title. Private to them.
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+pub struct Note {
+    r#type: String,
+    id: i64,
+    rating: Option<i64>,
+    body: String,
+    spoiler: bool,
+    at: i64,
+}
+
+/// A preference that follows the account. The value is JSON.
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+pub struct Setting {
+    name: String,
+    value: String,
     at: i64,
 }
 
@@ -124,6 +197,8 @@ pub struct Snapshot {
     views: Vec<Viewed>,
     collections: Vec<Collection>,
     items: Vec<Item>,
+    notes: Vec<Note>,
+    settings: Vec<Setting>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -137,10 +212,12 @@ pub enum Change {
         on: bool,
     },
     Progress(Progress),
-    /// Drops a title's watch progress.
+    /// Drops a title's watch progress, or one episode's when it is named.
     Forget {
         r#type: String,
         id: i64,
+        season: Option<i64>,
+        episode: Option<i64>,
     },
     View(Viewed),
     /// Creates a collection or renames it.
@@ -153,6 +230,9 @@ pub enum Change {
         item: Item,
         on: bool,
     },
+    /// Writes a rating and note, or removes the record when both are empty.
+    Note(Note),
+    Setting(Setting),
     /// Progress, watched marks and viewed pages. Lists stay.
     ClearHistory,
     ClearAll,
@@ -166,11 +246,21 @@ impl Library {
         Library(open(path).map(Mutex::new))
     }
 
+    #[cfg(test)]
+    pub(crate) fn memory() -> Self {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("PRAGMA foreign_keys = ON;")
+            .unwrap();
+        migrate(&mut connection).unwrap();
+        Library(Ok(Mutex::new(connection)))
+    }
+
     pub fn unavailable(reason: String) -> Self {
         Library(Err(reason))
     }
 
-    fn with<T>(
+    pub(crate) fn with<T>(
         &self,
         work: impl FnOnce(&mut Connection) -> rusqlite::Result<T>,
     ) -> Result<T, String> {
@@ -221,11 +311,11 @@ fn rows<T>(
     connection.prepare(sql)?.query_map([], read)?.collect()
 }
 
-fn snapshot(connection: &mut Connection) -> rusqlite::Result<Snapshot> {
+pub(crate) fn snapshot(connection: &mut Connection) -> rusqlite::Result<Snapshot> {
     Ok(Snapshot {
         titles: rows(
             connection,
-            "SELECT type, id, title, poster, backdrop, year, rating FROM title",
+            "SELECT type, id, title, poster, backdrop, year, rating, genres, runtime FROM title",
             |r| {
                 Ok(Title {
                     r#type: r.get(0)?,
@@ -235,6 +325,8 @@ fn snapshot(connection: &mut Connection) -> rusqlite::Result<Snapshot> {
                     backdrop: r.get(4)?,
                     year: r.get(5)?,
                     rating: r.get(6)?,
+                    genres: r.get(7)?,
+                    runtime: r.get(8)?,
                 })
             },
         )?,
@@ -268,104 +360,190 @@ fn snapshot(connection: &mut Connection) -> rusqlite::Result<Snapshot> {
                 at: r.get(2)?,
             })
         })?,
-        collections: rows(connection, "SELECT id, name, at FROM collection", |r| {
-            Ok(Collection {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                at: r.get(2)?,
-            })
-        })?,
+        collections: rows(
+            connection,
+            "SELECT id, name, at, description, archived FROM collection",
+            |r| {
+                Ok(Collection {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    at: r.get(2)?,
+                    description: r.get(3)?,
+                    archived: r.get(4)?,
+                })
+            },
+        )?,
         items: rows(
             connection,
-            "SELECT collection, type, id, at FROM item",
+            "SELECT collection, type, id, at, position FROM item",
             |r| {
                 Ok(Item {
                     collection: r.get(0)?,
                     r#type: r.get(1)?,
                     id: r.get(2)?,
                     at: r.get(3)?,
+                    position: r.get(4)?,
                 })
             },
         )?,
+        notes: rows(
+            connection,
+            "SELECT type, id, rating, body, spoiler, at FROM note",
+            |r| {
+                Ok(Note {
+                    r#type: r.get(0)?,
+                    id: r.get(1)?,
+                    rating: r.get(2)?,
+                    body: r.get(3)?,
+                    spoiler: r.get(4)?,
+                    at: r.get(5)?,
+                })
+            },
+        )?,
+        settings: rows(connection, "SELECT name, value, at FROM setting", |r| {
+            Ok(Setting {
+                name: r.get(0)?,
+                value: r.get(1)?,
+                at: r.get(2)?,
+            })
+        })?,
     })
 }
 
+/// Everything that belongs to whoever uses this device, preferences included.
+pub(crate) fn wipe(db: &Connection) -> rusqlite::Result<()> {
+    write(db, &Change::ClearAll)?;
+    db.execute("DELETE FROM setting", [])?;
+    Ok(())
+}
+
+pub(crate) fn has_data(db: &Connection) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM title) OR EXISTS (SELECT 1 FROM collection)",
+        [],
+        |row| row.get(0),
+    )
+}
+
+pub(crate) fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as i64)
+}
+
 /// All of the changes, or none of them.
-fn apply(connection: &mut Connection, changes: &[Change]) -> rusqlite::Result<()> {
+pub(crate) fn apply(connection: &mut Connection, changes: &[Change]) -> rusqlite::Result<()> {
     let db = connection.transaction()?;
+    let tracked = sync::tracking(&db)?;
     for change in changes {
-        match change {
-            Change::Title(t) => db.execute(
-                "INSERT INTO title (type, id, title, poster, backdrop, year, rating)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-                 ON CONFLICT (type, id) DO UPDATE SET
-                    title = excluded.title,
-                    poster = coalesce(excluded.poster, poster),
-                    backdrop = coalesce(excluded.backdrop, backdrop),
-                    year = coalesce(excluded.year, year),
-                    rating = coalesce(excluded.rating, rating)",
-                params![t.r#type, t.id, t.title, t.poster, t.backdrop, t.year, t.rating],
-            )?,
-            Change::Mark { mark: m, on: true } => db.execute(
-                "INSERT OR REPLACE INTO mark (kind, type, id, at) VALUES (?1, ?2, ?3, ?4)",
-                params![m.kind, m.r#type, m.id, m.at],
-            )?,
-            Change::Mark { mark: m, on: false } => db.execute(
-                "DELETE FROM mark WHERE kind = ?1 AND type = ?2 AND id = ?3",
-                params![m.kind, m.r#type, m.id],
-            )?,
-            Change::Progress(p) => db.execute(
-                "INSERT OR REPLACE INTO progress (type, id, season, episode, position, duration, at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![p.r#type, p.id, p.season, p.episode, p.position, p.duration, p.at],
-            )?,
-            Change::Forget { r#type, id } => db.execute(
-                "DELETE FROM progress WHERE type = ?1 AND id = ?2",
-                params![r#type, id],
-            )?,
-            Change::View(v) => {
-                db.execute(
-                    "INSERT OR REPLACE INTO view (type, id, at) VALUES (?1, ?2, ?3)",
-                    params![v.r#type, v.id, v.at],
-                )?;
-                db.execute(
-                    "DELETE FROM view WHERE (type, id) NOT IN
-                       (SELECT type, id FROM view ORDER BY at DESC LIMIT ?1)",
-                    params![VIEW_LIMIT],
-                )?
-            }
-            Change::Collection(c) => db.execute(
-                "INSERT INTO collection (id, name, at) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (id) DO UPDATE SET name = excluded.name",
-                params![c.id, c.name, c.at],
-            )?,
-            Change::DeleteCollection { id } => {
-                db.execute("DELETE FROM collection WHERE id = ?1", params![id])?
-            }
-            Change::Item { item: i, on: true } => db.execute(
-                "INSERT OR REPLACE INTO item (collection, type, id, at) VALUES (?1, ?2, ?3, ?4)",
-                params![i.collection, i.r#type, i.id, i.at],
-            )?,
-            Change::Item { item: i, on: false } => db.execute(
-                "DELETE FROM item WHERE collection = ?1 AND type = ?2 AND id = ?3",
-                params![i.collection, i.r#type, i.id],
-            )?,
-            Change::ClearHistory => {
-                db.execute_batch(
-                    "DELETE FROM progress; DELETE FROM view; DELETE FROM mark WHERE kind = 'watched';",
-                )?;
-                0
-            }
-            Change::ClearAll => {
-                db.execute_batch(
-                    "DELETE FROM progress; DELETE FROM view; DELETE FROM mark;
-                     DELETE FROM item; DELETE FROM collection; DELETE FROM title;",
-                )?;
-                0
-            }
+        let touched = if tracked {
+            sync::affected(&db, change)?
+        } else {
+            Vec::new()
         };
+        write(&db, change)?;
+        sync::record(&db, &touched, now())?;
     }
     db.commit()
+}
+
+/// One change, with nothing noted for the account.
+fn write(db: &Connection, change: &Change) -> rusqlite::Result<()> {
+    match change {
+        Change::Title(t) => db.execute(
+            "INSERT INTO title (type, id, title, poster, backdrop, year, rating, genres, runtime)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT (type, id) DO UPDATE SET
+                title = excluded.title,
+                poster = coalesce(excluded.poster, poster),
+                backdrop = coalesce(excluded.backdrop, backdrop),
+                year = coalesce(excluded.year, year),
+                rating = coalesce(excluded.rating, rating),
+                genres = coalesce(excluded.genres, genres),
+                runtime = coalesce(excluded.runtime, runtime)",
+            params![t.r#type, t.id, t.title, t.poster, t.backdrop, t.year, t.rating, t.genres, t.runtime],
+        )?,
+        Change::Mark { mark: m, on: true } => db.execute(
+            "INSERT OR REPLACE INTO mark (kind, type, id, at) VALUES (?1, ?2, ?3, ?4)",
+            params![m.kind, m.r#type, m.id, m.at],
+        )?,
+        Change::Mark { mark: m, on: false } => db.execute(
+            "DELETE FROM mark WHERE kind = ?1 AND type = ?2 AND id = ?3",
+            params![m.kind, m.r#type, m.id],
+        )?,
+        Change::Progress(p) => db.execute(
+            "INSERT OR REPLACE INTO progress (type, id, season, episode, position, duration, at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![p.r#type, p.id, p.season, p.episode, p.position, p.duration, p.at],
+        )?,
+        Change::Forget {
+            r#type,
+            id,
+            season,
+            episode,
+        } => db.execute(
+            "DELETE FROM progress WHERE type = ?1 AND id = ?2
+             AND (?3 IS NULL OR season = ?3) AND (?4 IS NULL OR episode = ?4)",
+            params![r#type, id, season, episode],
+        )?,
+        Change::View(v) => {
+            db.execute(
+                "INSERT OR REPLACE INTO view (type, id, at) VALUES (?1, ?2, ?3)",
+                params![v.r#type, v.id, v.at],
+            )?;
+            db.execute(
+                "DELETE FROM view WHERE (type, id) NOT IN
+                   (SELECT type, id FROM view ORDER BY at DESC LIMIT ?1)",
+                params![VIEW_LIMIT],
+            )?
+        }
+        Change::Collection(c) => db.execute(
+            "INSERT INTO collection (id, name, at, description, archived) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (id) DO UPDATE SET name = excluded.name,
+                description = excluded.description, archived = excluded.archived",
+            params![c.id, c.name, c.at, c.description, c.archived],
+        )?,
+        Change::DeleteCollection { id } => {
+            db.execute("DELETE FROM collection WHERE id = ?1", params![id])?
+        }
+        Change::Item { item: i, on: true } => db.execute(
+            "INSERT OR REPLACE INTO item (collection, type, id, at, position) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![i.collection, i.r#type, i.id, i.at, i.position],
+        )?,
+        Change::Item { item: i, on: false } => db.execute(
+            "DELETE FROM item WHERE collection = ?1 AND type = ?2 AND id = ?3",
+            params![i.collection, i.r#type, i.id],
+        )?,
+        Change::Note(n) if n.rating.is_none() && n.body.is_empty() => db.execute(
+            "DELETE FROM note WHERE type = ?1 AND id = ?2",
+            params![n.r#type, n.id],
+        )?,
+        Change::Note(n) => db.execute(
+            "INSERT OR REPLACE INTO note (type, id, rating, body, spoiler, at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![n.r#type, n.id, n.rating, n.body, n.spoiler, n.at],
+        )?,
+        Change::Setting(s) => db.execute(
+            "INSERT INTO setting (name, value, at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (name) DO UPDATE SET value = excluded.value, at = excluded.at
+             WHERE excluded.at >= setting.at",
+            params![s.name, s.value, s.at],
+        )?,
+        Change::ClearHistory => {
+            db.execute_batch(
+                "DELETE FROM progress; DELETE FROM view; DELETE FROM mark WHERE kind = 'watched';",
+            )?;
+            0
+        }
+        Change::ClearAll => {
+            db.execute_batch(
+                "DELETE FROM progress; DELETE FROM view; DELETE FROM mark;
+                 DELETE FROM item; DELETE FROM collection; DELETE FROM note; DELETE FROM title;",
+            )?;
+            0
+        }
+    };
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -449,6 +627,67 @@ mod tests {
         assert!(snapshot(db).unwrap().items.is_empty());
         send(db, json!([{ "op": "clearAll" }])).unwrap();
         assert!(snapshot(db).unwrap().titles.is_empty());
+    }
+
+    #[test]
+    fn forgets_one_episode_or_the_whole_title() {
+        let db = &mut memory();
+        let episode = |number| json!({ "op": "progress", "type": "tv", "id": 2, "season": 1, "episode": number, "position": 1.0, "duration": 1.0, "at": 1 });
+        send(db, json!([
+            { "op": "title", "type": "tv", "id": 2, "title": "Show", "poster": null, "backdrop": null, "year": null, "rating": null },
+            episode(1), episode(2), episode(3),
+            { "op": "forget", "type": "tv", "id": 2, "season": 1, "episode": 2 },
+        ]))
+        .unwrap();
+        assert_eq!(snapshot(db).unwrap().progress.len(), 2);
+        send(db, json!([{ "op": "forget", "type": "tv", "id": 2 }])).unwrap();
+        assert!(snapshot(db).unwrap().progress.is_empty());
+    }
+
+    #[test]
+    fn upgrades_a_first_version_library_without_losing_it() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(MIGRATIONS[0]).unwrap();
+        db.execute_batch(
+            "INSERT INTO title (type, id, title) VALUES ('movie', 1, 'Old');
+             INSERT INTO collection (id, name, at) VALUES ('c', 'Kept', 1);
+             INSERT INTO item (collection, type, id, at) VALUES ('c', 'movie', 1, 2);
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        let saved = snapshot(&mut db).unwrap();
+        assert_eq!(
+            (saved.titles[0].title.as_str(), saved.titles[0].runtime),
+            ("Old", None)
+        );
+        assert_eq!(
+            (
+                saved.collections[0].description.as_str(),
+                saved.collections[0].archived
+            ),
+            ("", false)
+        );
+        assert_eq!(saved.items[0].position, None);
+    }
+
+    #[test]
+    fn keeps_notes_until_both_the_rating_and_the_text_are_gone() {
+        let db = &mut memory();
+        let note = |rating: serde_json::Value, body: &str| json!({ "op": "note", "type": "movie", "id": 1, "rating": rating, "body": body, "spoiler": false, "at": 1 });
+        send(
+            db,
+            json!([
+                film(json!(null)),
+                note(json!(8), "Good"),
+                note(json!(null), "Still good")
+            ]),
+        )
+        .unwrap();
+        assert_eq!(snapshot(db).unwrap().notes[0].body, "Still good");
+        assert!(send(db, json!([note(json!(11), "")])).is_err());
+        send(db, json!([note(json!(null), "")])).unwrap();
+        assert!(snapshot(db).unwrap().notes.is_empty());
     }
 
     #[test]

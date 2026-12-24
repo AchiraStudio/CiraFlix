@@ -1,18 +1,21 @@
 import { ArrowLeft, ListVideo, Maximize, RotateCw, SkipBack, SkipForward, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Art } from '../../components/media/Art'
 import { Button } from '../../components/ui/Button'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { Select } from '../../components/ui/Select'
 import { useOnline } from '../../hooks/useOnline'
 import { useDetails } from '../../metadata/queries'
 import { nextEpisode, previousEpisode } from '../../playback/episodes'
-import { recordProgress, setMark } from '../../library/actions'
+import { queueEpisode, recordProgress, setMark } from '../../library/actions'
 import { useLibrary } from '../../library/store'
 import { keyOf } from '../../playback/progress'
 import { PROVIDER_IDS, PROVIDER_OPTIONS, PROVIDERS, type Episode, type Media, type PlayerEvent, type ProviderId } from '../../providers'
 import { useSettings } from '../../settings/store'
 import { useSession } from '../../stores/session'
+import { useCloseOnBack } from '../../platform/back'
 import { useToasts } from '../../stores/toast'
 import { EpisodeList } from '../details/EpisodeList'
 import { createLoad } from './load'
@@ -59,6 +62,9 @@ function Player(request: PlayRequest) {
   const [problem, setProblem] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(0)
   const [panel, setPanel] = useState(false)
+  useCloseOnBack(() => setPanel(false), panel)
+  // Which iframe has loaded its page; until then we cover the black.
+  const [shown, setShown] = useState('')
   const [countdown, setCountdown] = useState(false)
   const [tracks, setTracks] = useState<{ value: string; label: string }[]>([])
   const [track, setTrack] = useState('')
@@ -127,7 +133,10 @@ function Player(request: PlayRequest) {
     }
     if (!current || !next) return
     // Leaves the next episode waiting in Continue Watching.
-    record({ kind: 'tv', tmdbId: tvId, ...next }, 0, 0)
+    if (!request.untracked) {
+      const { title, poster, backdrop, year, rating } = request
+      queueEpisode({ type: 'tv', id: tvId, title, poster, backdrop, year, rating }, next)
+    }
     // VidRift shows its own countdown, having been told what is next.
     if (!provider.controls && useSettings.getState().autoNext) setCountdown(true)
   }
@@ -192,6 +201,7 @@ function Player(request: PlayRequest) {
   }
 
   const onLoad = () => {
+    setShown(load.frame)
     setLoaded((n) => n + 1)
     provider.onLoad(load.options).forEach(send)
   }
@@ -312,6 +322,23 @@ function Player(request: PlayRequest) {
       <div className="relative flex min-h-0 flex-1 flex-col">
         <PlayerFrame key={load.frame} provider={provider} url={load.url} frame={frame} onLoad={onLoad} onEvent={onEvent} />
 
+        {/* Never takes a click: if the page's load event is late, the player underneath still works. */}
+        <AnimatePresence>
+          {shown !== load.frame && online && (
+            <motion.div
+              key="loading"
+              role="status"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black text-white"
+            >
+              {request.backdrop && <Art path={request.backdrop} size="w1280" alt="" className="!absolute inset-0 !bg-black opacity-35" />}
+              <p className="relative px-4 text-center font-medium">Loading {provider.name}…</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {countdown && next && (
           <NextCountdown next={next} onPlay={() => playEpisode(next)} onCancel={() => setCountdown(false)} />
         )}
@@ -345,7 +372,7 @@ function EpisodePanel({
 }) {
   const [season, setSeason] = useState(current.season)
   return (
-    <aside aria-label="Episodes" className="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-line bg-raised shadow-float">
+    <aside aria-label="Episodes" className="panel-in absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-line bg-raised shadow-float">
       <div className="flex items-center gap-2 p-2">
         <Select
           label="Season"

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CiraFlix privacy</title>
+  <meta name="description" content="What CiraFlix keeps on your device, what an optional account stores, and how to delete it.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root { --bg: #ecf2f8; --surface: #fff; --ink: #0c1521; --ink-2: #3e4d62; --line: rgb(12 21 33 / .11); --sky: #43bdf7; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #090e15; --surface: #121a26; --ink: #f2f6fc; --ink-2: #b6c3d6; --line: rgb(255 255 255 / .1); --sky: #6dcdff; }
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body { padding: 24px; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 42rem; margin: 0 auto; padding: 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+    h1 { font-size: clamp(28px, 7vw, 40px); line-height: 1.1; letter-spacing: -.02em; }
+    h2 { margin-top: 32px; font-size: 20px; line-height: 1.3; }
+    p, ul { margin-top: 12px; color: var(--ink-2); }
+    ul { padding-left: 20px; }
+    a { color: inherit; }
+    a:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy</h1>
+    <p>CiraFlix has no analytics and no advertising of its own. You can use all of it without an account. Last updated 24 December 2026.</p>
+
+    <h2>On your device</h2>
+    <p>Your library, history, ratings, notes, settings and recent searches are stored on your device. Recommendations are worked out there. Without an account none of this is sent to CiraFlix.</p>
+
+    <h2>Services the app contacts</h2>
+    <p>These receive your IP address, and apply their own privacy policies.</p>
+    <ul>
+      <li><a href="https://www.themoviedb.org/privacy-policy">TMDB</a>: what you browse and search for, to show film and series information and images.</li>
+      <li>VidRift and CineLite: the title you play. They are third parties that show advertising. CiraFlix blocks their ads by default, but cannot control what they record.</li>
+      <li>YouTube: when you play a trailer.</li>
+      <li>GitHub: to check for and download updates.</li>
+      <li>Google or GitHub: if you choose one of them to sign in, and to show your picture while you stay signed in.</li>
+    </ul>
+
+    <h2>If you create an account</h2>
+    <p>Accounts and sync run on <a href="https://supabase.com/privacy">Supabase</a>. It stores:</p>
+    <ul>
+      <li>Your email address, and your password only as a hash.</li>
+      <li>If you sign in with Google or GitHub: the name, username, picture address and account identifier they send. CiraFlix does not see your password with them.</li>
+      <li>Your saved titles, marks (including titles you hid), watch progress, history and recently viewed titles, collections, ratings and notes.</li>
+      <li>Your playback and recommendation preferences. Appearance, search history and any TMDB token stay on your device.</li>
+      <li>For each signed-in device: the system it runs, when it signed in and was last active, and the IP address it connected from.</li>
+    </ul>
+    <p>Other users cannot read your data. It is not encrypted against whoever runs CiraFlix, so do not put secrets in notes.</p>
+
+    <h2>Keeping and deleting</h2>
+    <ul>
+      <li>Synced data is kept until you delete it or your account.</li>
+      <li>Removing something leaves a marker saying which entry was removed, without its contents, so your other devices remove it too.</li>
+      <li><strong>Profile, Delete account</strong> removes the account and everything synced to it. The library on your device stays.</li>
+      <li>On Windows, <strong>Settings, Storage, Export</strong> saves a copy of your library.</li>
+    </ul>
+
+    <h2>Questions</h2>
+    <p>Open an issue on <a href="https://github.com/AchiraStudio/CiraFlix/issues">GitHub</a>. Issues are public, so leave out personal details.</p>
+    <p><a href="./">Back to CiraFlix</a></p>
+  </main>
+</body>
+</html>

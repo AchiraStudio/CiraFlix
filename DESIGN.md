@@ -39,6 +39,7 @@ Outfit (bundled, works offline): geometric and open, close to the references, an
 
 - Screens: 180 ms fade with a small rise.
 - Selection indicators and the navigation bar: springs.
+- Dialogs, menus and dropdowns: a 160 ms rise. On phones dialogs are bottom sheets; side panels slide in.
 - Theme change: one cross-fade of the whole page.
 - Nothing loops. Reduced motion removes movement and keeps state changes.
 

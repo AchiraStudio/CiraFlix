@@ -1,6 +1,6 @@
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Info, Play, Star } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { Art } from '../../components/media/Art'
@@ -25,6 +25,8 @@ export function Hero({ cards }: { cards: Card[] }) {
   const details = useDetails(card.type === 'tv' ? 'tv' : 'movie', card.id).data
   const seasons = details?.number_of_seasons
   const listed = useLibrary((s) => `${card.type}:${card.id}` in s.marks.watchlist)
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const step = (by: 1 | -1) => setIndex((i) => (i + by + cards.length) % cards.length)
 
   useEffect(() => {
     // Rotation is motion too: leave it off when motion is reduced.
@@ -47,6 +49,15 @@ export function Hero({ cards }: { cards: Card[] }) {
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
+      // A sideways swipe turns the banner; anything mostly vertical is scrolling.
+      onTouchStart={(event) => (touch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY })}
+      onTouchEnd={(event) => {
+        const from = touch.current
+        const to = event.changedTouches[0]
+        if (!from || !to || cards.length < 2) return
+        const across = to.clientX - from.x
+        if (Math.abs(across) > 48 && Math.abs(across) > Math.abs(to.clientY - from.y) * 1.5) step(across < 0 ? 1 : -1)
+      }}
       ref={menuRef(() => [
         { label: 'Play', icon: Play, onSelect: () => playCard(card) },
         { label: 'Open details', icon: Info, onSelect: () => void navigate(linkTo(card)) },
@@ -110,7 +121,7 @@ export function Hero({ cards }: { cards: Card[] }) {
           <button
             type="button"
             aria-label="Previous featured title"
-            onClick={() => setIndex((index - 1 + cards.length) % cards.length)}
+            onClick={() => step(-1)}
             className="inline-flex size-10 items-center justify-center text-ink-2 hover:text-ink"
           >
             <ChevronLeft aria-hidden className="size-5" />
@@ -122,7 +133,7 @@ export function Hero({ cards }: { cards: Card[] }) {
               aria-label={`Show ${item.title}`}
               aria-current={i === index}
               onClick={() => setIndex(i)}
-              className="inline-flex h-10 w-5 items-center justify-center"
+              className="inline-flex h-10 min-w-6 items-center justify-center"
             >
               <span className={`h-1.5 rounded-full transition-all ${i === index ? 'w-5 bg-accent' : 'w-1.5 bg-ink-3/60'}`} />
             </button>
@@ -130,7 +141,7 @@ export function Hero({ cards }: { cards: Card[] }) {
           <button
             type="button"
             aria-label="Next featured title"
-            onClick={() => setIndex((index + 1) % cards.length)}
+            onClick={() => step(1)}
             className="inline-flex size-10 items-center justify-center text-ink-2 hover:text-ink"
           >
             <ChevronRight aria-hidden className="size-5" />

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useInView } from '../../hooks/useInView'
 import { toCards } from '../../metadata/normalize'
 import { usePages, type Query } from '../../metadata/queries'
@@ -12,7 +12,8 @@ export const CARD_GRID = 'mt-5 grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1f
 export function PagedGrid({ path, query, type, empty }: { path: string; query?: Query; type?: CardType; empty: string }) {
   const { data, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = usePages(path, query)
   const [sentinel, atEnd] = useInView({ once: false, margin: '600px' })
-  const cards = toCards(data?.flatMap((page) => page.results), type)
+  // The same card objects between renders, so MediaCard's memo holds as pages arrive.
+  const cards = useMemo(() => toCards(data?.flatMap((page) => page.results), type), [data, type])
 
   useEffect(() => {
     if (atEnd && hasNextPage && !isFetchingNextPage && !error) void fetchNextPage()

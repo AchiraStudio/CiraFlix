@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useInView } from '../../hooks/useInView'
 import { toCards, type Card } from '../../metadata/normalize'
@@ -35,7 +36,8 @@ interface Props {
 export function ListShelf({ title, path, query, type, to, filter, recommended }: Props) {
   const [ref, inView] = useInView()
   const { data, error, refetch } = useList(path, query, inView)
-  const cards = toCards(data?.results, type).filter(filter ?? (() => true))
+  const all = useMemo(() => toCards(data?.results, type), [data, type])
+  const cards = filter ? all.filter(filter) : all
 
   if (data && !cards.length) return null
   return (

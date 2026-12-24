@@ -65,6 +65,10 @@ export function trailerOf(details: Details): Video | null {
   return videos.filter((v) => rank(v) >= 2).sort((a, b) => rank(b) - rank(a))[0] ?? null
 }
 
+/** Minutes for a film, or for one episode of a series. TMDB often leaves the latter's list empty. */
+export const runtimeOf = (details: Details): number | null =>
+  details.runtime || details.episode_run_time?.[0] || details.last_episode_to_air?.runtime || null
+
 export function formatRuntime(minutes: number | null | undefined): string {
   if (!minutes) return ''
   const hours = Math.floor(minutes / 60)

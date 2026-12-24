@@ -1,3 +1,4 @@
+mod account;
 mod adblock;
 mod commands;
 mod library;
@@ -27,6 +28,7 @@ pub fn run() {
                 Err(error) => library::Library::unavailable(error.to_string()),
             };
             app.manage(library);
+            app.manage(account::Account::default());
 
             // The window is built here rather than from config so that it can
             // be given a pop-up handler.
@@ -62,7 +64,20 @@ pub fn run() {
             tmdb::tmdb_status,
             tmdb::tmdb_save_token,
             tmdb::tmdb_verify_token,
-            tmdb::tmdb_remove_token
+            tmdb::tmdb_remove_token,
+            account::account_status,
+            account::account_providers,
+            account::account_sign_in,
+            account::account_sign_in_with,
+            account::account_start,
+            account::account_sync,
+            account::account_sign_out,
+            account::account_sign_out_others,
+            account::account_sessions,
+            account::account_end_session,
+            account::account_change_password,
+            account::account_delete,
+            account::account_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running CiraFlix");

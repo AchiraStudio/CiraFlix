@@ -95,9 +95,53 @@ export const library = {
   load: (): Promise<Snapshot> =>
     hasNativeShell
       ? invoke('library_load')
-      : Promise.resolve({ titles: [], marks: [], progress: [], views: [], collections: [], items: [] }),
+      : Promise.resolve({ titles: [], marks: [], progress: [], views: [], collections: [], items: [], notes: [], settings: [] }),
   apply: (changes: Change[]): Promise<void> => (hasNativeShell ? invoke('library_apply', { changes }) : Promise.resolve()),
   size: (): Promise<number> => (hasNativeShell ? invoke('library_size') : Promise.resolve(0)),
+}
+
+export interface AccountStatus {
+  /** Null when signed out. */
+  email: string | null
+  name: string | null
+  /** A picture address at Google or GitHub. */
+  picture: string | null
+  /** How they can sign in: email, google, github. */
+  providers: string[]
+  /** This device's library belongs to the account and syncs. */
+  ready: boolean
+  localData: boolean
+  syncedAt: number | null
+  /** Changes not yet sent. */
+  waiting: number
+}
+
+export interface Device {
+  id: string
+  /** What the app that signed in called itself. */
+  agent: string | null
+  created: number
+  active: number
+  current: boolean
+}
+
+/** Accounts live on the native side, which keeps the session. Only the installed app has them. */
+export const account = {
+  status: () => invoke<AccountStatus>('account_status'),
+  providers: () => invoke<{ google: boolean; github: boolean }>('account_providers'),
+  signIn: (email: string, password: string, create: boolean) => invoke<AccountStatus>('account_sign_in', { email, password, create }),
+  signInWith: (provider: 'google' | 'github') => invoke<AccountStatus>('account_sign_in_with', { provider }),
+  /** Puts this device's library in the account: added to it, or replaced by it. */
+  start: (replace: boolean) => invoke<AccountStatus>('account_start', { replace }),
+  sync: () => invoke<{ changed: boolean; status: AccountStatus }>('account_sync'),
+  signOut: (everywhere: boolean, erase: boolean) => invoke<void>('account_sign_out', { everywhere, erase }),
+  signOutOthers: () => invoke<void>('account_sign_out_others'),
+  sessions: () => invoke<Device[]>('account_sessions'),
+  endSession: (id: string) => invoke<void>('account_end_session', { id }),
+  changePassword: (password: string) => invoke<void>('account_change_password', { password }),
+  delete: () => invoke<void>('account_delete'),
+  /** Writes the library to a file and resolves to its path. */
+  exportLibrary: () => invoke<string>('account_export'),
 }
 
 /** Tells the native side whether to refuse new windows. The frames are told through their own name. */

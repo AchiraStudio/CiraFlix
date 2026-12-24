@@ -1,6 +1,6 @@
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { tmdb, type TmdbFailure } from '../platform'
-import type { Details, EpisodeInfo, MediaType, Named, Page, Person, RawItem } from './types'
+import type { Details, EpisodeInfo, MediaType, Named, Page, Person, RawItem, Review } from './types'
 
 export type Query = Record<string, string>
 
@@ -25,8 +25,8 @@ export const useList = <T = RawItem>(path: string, query: Query = {}, enabled = 
 /** TMDB stops serving pages past 500. */
 const LAST_PAGE = 500
 
-export const usePages = (path: string, query: Query = {}, enabled = true) =>
-  useInfiniteQuery<Page, TmdbFailure, Page[], unknown[], number>({
+export const usePages = <T = RawItem>(path: string, query: Query = {}, enabled = true) =>
+  useInfiniteQuery<Page<T>, TmdbFailure, Page<T>[], unknown[], number>({
     queryKey: ['tmdb', 'pages', path, query],
     queryFn: ({ pageParam }) => get(path, { ...query, page: String(pageParam) }),
     initialPageParam: 1,
@@ -34,6 +34,8 @@ export const usePages = (path: string, query: Query = {}, enabled = true) =>
     select: (data) => data.pages,
     enabled,
   })
+
+export const useReviews = (type: MediaType, id: number, enabled = true) => usePages<Review>(`${type}/${id}/reviews`, {}, enabled)
 
 /** A title with its credits, videos and related titles, in one request. */
 export const detailsQuery = (type: MediaType, id: number) => ({

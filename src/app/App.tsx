@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from 'react-router'
+import { useAccountSync } from '../account/store'
 import { TitleBar } from '../components/chrome/TitleBar'
 import { CollectionPicker } from '../components/library/CollectionPicker'
 import { ContextMenu } from '../components/menu/ContextMenu'
@@ -9,10 +10,13 @@ import { FloatingNav } from '../components/navigation/FloatingNav'
 import { ErrorBoundary } from '../components/ui/ErrorBoundary'
 import { Toaster } from '../components/ui/Toaster'
 import { Tooltip } from '../components/ui/Tooltip'
+import { AccountPage } from '../features/account/AccountPage'
+import { CastPage } from '../features/details/CastPage'
 import { DetailsPage } from '../features/details/DetailsPage'
 import { DiscoverPage } from '../features/discover/DiscoverPage'
 import { HomePage } from '../features/home/HomePage'
 import { LibraryPage } from '../features/library/LibraryPage'
+import { CreditsPage } from '../features/person/CreditsPage'
 import { PersonPage } from '../features/person/PersonPage'
 import { PlayerPage } from '../features/player/PlayerPage'
 import { SearchPage } from '../features/search/SearchPage'
@@ -55,9 +59,13 @@ function Page({ location }: { location: Location }) {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/profile" element={<AccountPage />} />
           <Route path="/movie/:id" element={<DetailsPage key="movie" type="movie" />} />
           <Route path="/tv/:id" element={<DetailsPage key="tv" type="tv" />} />
+          <Route path="/movie/:id/cast" element={<CastPage key="movie" type="movie" />} />
+          <Route path="/tv/:id/cast" element={<CastPage key="tv" type="tv" />} />
           <Route path="/person/:id" element={<PersonPage />} />
+          <Route path="/person/:id/credits" element={<CreditsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ErrorBoundary>
@@ -88,6 +96,7 @@ function Nav() {
 export function App() {
   useAppearance()
   useUpdateSchedule()
+  useAccountSync()
   const prompting = useUpdatePrompt()
   const motionPref = useSettings((s) => s.motion)
   const blockAds = useSettings((s) => s.blockAds)

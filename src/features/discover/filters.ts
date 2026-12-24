@@ -16,6 +16,13 @@ export const SORTS = [
   { value: 'title', label: 'Title A–Z' },
 ] as const
 
+/** TMDB's two "new" lists mean something else for series. */
+export const viewLabel = (view: (typeof VIEWS)[number], type: MediaType) =>
+  type === 'tv' && view.value === 'now_playing' ? 'On the air' : type === 'tv' && view.value === 'upcoming' ? 'Airing today' : view.label
+
+/** Newest first, back to the earliest films worth listing. */
+export const YEARS = Array.from({ length: new Date().getFullYear() - 1919 }, (_, i) => String(new Date().getFullYear() - i))
+
 export type View = (typeof VIEWS)[number]['value']
 export type Sort = (typeof SORTS)[number]['value']
 

@@ -2,6 +2,7 @@ import { ArrowLeft, ClipboardPaste, Copy, House, RotateCw, Scissors, Search, Set
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { queryClient } from '../../metadata/queries'
+import { useCloseOnBack } from '../../platform/back'
 import { useToasts } from '../../stores/toast'
 import { place } from '../ui/placement'
 import { itemsFor, type MenuItem } from './registry'
@@ -49,6 +50,7 @@ function editingItems(field: Field): MenuItem[] {
 
 function Panel({ menu, onClose }: { menu: Open; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null)
+  useCloseOnBack(onClose)
 
   const enabled = () => [...(panel.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)') ?? [])]
 

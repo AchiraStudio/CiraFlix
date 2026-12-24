@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAccount } from '../../account/store'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Switch } from '../../components/ui/Switch'
@@ -12,10 +13,12 @@ import { SettingsRow, SettingsSection } from './SettingsSection'
 export function PersonalizationSection() {
   const enabled = useSettings((s) => s.recommendations)
   const update = useSettings((s) => s.update)
-  const played = useLibrary((s) => Object.keys(s.entries).length)
+  // An entry at 0 is only the episode waiting next.
+  const played = useLibrary((s) => Object.values(s.entries).filter((e) => e.position > 0).length)
   const viewed = useLibrary((s) => Object.keys(s.views).length)
   const hidden = useLibrary((s) => Object.keys(s.marks.hidden).length)
   const push = useToasts((s) => s.push)
+  const syncing = useAccount((s) => s.status?.ready)
   const [asking, setAsking] = useState(false)
 
   return (
@@ -58,7 +61,7 @@ export function PersonalizationSection() {
           }}
           onClose={() => setAsking(false)}
         >
-          Watch progress, watched marks and recently viewed titles are removed from this device. Your watchlist, favorites and collections stay.
+          {`Watch progress, watched marks and recently viewed titles are removed from this device${syncing ? ', your account and your other devices' : ''}. Your watchlist, favorites and collections stay.`}
         </ConfirmDialog>
       )}
     </SettingsSection>

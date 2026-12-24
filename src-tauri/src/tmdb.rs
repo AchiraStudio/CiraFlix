@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::{collections::BTreeMap, sync::OnceLock, time::Duration};
 use tauri::{async_runtime::spawn_blocking, ipc::Response, AppHandle};
 
-use crate::secrets;
+use crate::secrets::{self, Secret};
 
 const API: &str = "https://api.themoviedb.org/3/";
 
@@ -30,7 +30,7 @@ fn built_in() -> Option<String> {
 
 /// The user's own token wins over the built-in one.
 fn token(app: &AppHandle) -> Result<String, Failure> {
-    match secrets::read(app) {
+    match secrets::read(app, Secret::TmdbToken) {
         Ok(Some(own)) => Ok(own),
         Ok(None) => {
             built_in().ok_or_else(|| Failure::fatal("no-token", "No TMDB token is set up."))
@@ -180,7 +180,7 @@ pub struct Status {
 pub async fn tmdb_status(app: AppHandle) -> Result<Status, String> {
     blocking(move || {
         Ok(Status {
-            own_token: secrets::read(&app)?.is_some(),
+            own_token: secrets::read(&app, Secret::TmdbToken)?.is_some(),
             built_in: built_in().is_some(),
         })
     })
@@ -199,7 +199,7 @@ pub async fn tmdb_save_token(app: AppHandle, token: String) -> Result<(), String
             );
         }
         verify(token)?;
-        secrets::save(&app, token)
+        secrets::save(&app, Secret::TmdbToken, token)
     })
     .await
 }
@@ -212,7 +212,7 @@ pub async fn tmdb_verify_token(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn tmdb_remove_token(app: AppHandle) -> Result<(), String> {
-    blocking(move || secrets::remove(&app)).await
+    blocking(move || secrets::remove(&app, Secret::TmdbToken)).await
 }
 
 #[cfg(test)]

@@ -38,7 +38,8 @@ export const MediaCard = memo(function MediaCard({ card, recommended, extra }: P
 
   return (
     // The bookmark sits beside the link, not inside it: a button may not be nested in a link.
-    <div ref={menuRef(menu)} className="group relative min-w-0 [content-visibility:auto]">
+    // `content-visibility` skips off-screen cards but clips to the box: the padding leaves the focus ring room.
+    <div ref={menuRef(menu)} className="group relative -m-1 min-w-0 p-1 [contain-intrinsic-size:auto_18rem] [content-visibility:auto]">
     <Link to={linkTo(card)} className="block rounded-control">
       <div className="overflow-hidden rounded-control">
         <Art
@@ -74,7 +75,7 @@ export const MediaCard = memo(function MediaCard({ card, recommended, extra }: P
           aria-pressed={listed}
           data-tip={listed ? 'In your watchlist' : 'Add to watchlist'}
           onClick={() => toggleMark('watchlist', item)}
-          className={`absolute top-2 right-2 inline-flex size-9 items-center justify-center rounded-full bg-black/65 text-white transition-opacity hover:bg-black/85 ${
+          className={`absolute top-3 right-3 inline-flex size-9 items-center justify-center rounded-full bg-black/65 text-white transition-opacity hover:bg-black/85 ${
             listed ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:hidden'
           }`}
         >

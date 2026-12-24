@@ -59,7 +59,13 @@ pub fn install<R: Runtime, T: Serialize>(app: &AppHandle<R>, on_progress: Channe
 
 #[derive(Serialize)]
 struct SecretArgs<'a> {
+    name: &'a str,
     value: &'a str,
+}
+
+#[derive(Serialize)]
+struct SecretName<'a> {
+    name: &'a str,
 }
 
 #[derive(Deserialize)]
@@ -67,25 +73,25 @@ struct Secret {
     value: Option<String>,
 }
 
-pub fn save_secret<R: Runtime>(app: &AppHandle<R>, value: &str) -> Result<(), String> {
+pub fn save_secret<R: Runtime>(app: &AppHandle<R>, name: &str, value: &str) -> Result<(), String> {
     app.state::<Bridge<R>>()
         .0
-        .run_mobile_plugin::<()>("saveSecret", SecretArgs { value })
+        .run_mobile_plugin::<()>("saveSecret", SecretArgs { name, value })
         .map_err(|error| error.to_string())
 }
 
-pub fn read_secret<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, String> {
+pub fn read_secret<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<Option<String>, String> {
     app.state::<Bridge<R>>()
         .0
-        .run_mobile_plugin::<Secret>("readSecret", ())
+        .run_mobile_plugin::<Secret>("readSecret", SecretName { name })
         .map(|secret| secret.value)
         .map_err(|error| error.to_string())
 }
 
-pub fn remove_secret<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+pub fn remove_secret<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<(), String> {
     app.state::<Bridge<R>>()
         .0
-        .run_mobile_plugin::<()>("removeSecret", ())
+        .run_mobile_plugin::<()>("removeSecret", SecretName { name })
         .map_err(|error| error.to_string())
 }
 

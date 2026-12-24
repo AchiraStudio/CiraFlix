@@ -12,13 +12,14 @@ Last updated: 2026-12-24
 | M3 TMDB and discovery | Done on Windows |
 | M4 Playback | Done on Windows. Android parts are built but untested on a device. |
 | M5 Personalization | Done on Windows. Untested on an Android device. |
-| M6 Polish | Not started |
+| M6 Polish (and a pass over M1 to M5) | Done on Windows. Android parts are untested on a device. |
+| M7 Accounts and sync, M8 Smart library | See [future-plans.md](future-plans.md). M8 is done on Windows; M7 is partly complete. |
 
 ## Audit (2026-12-23)
 
 **Repository:** started with only `cinelite.md`, `vidrift.md` and `.ui-reference/`. No code, no git.
 
-**UI references:** six images. What we take from them is recorded in [DESIGN.md](DESIGN.md).
+**UI references:** six images, kept outside git. What we take from them is recorded in [DESIGN.md](DESIGN.md).
 
 **Toolchain:** Node 26, npm 11, Rust 1.100 (MSVC), Visual Studio 2022, WebView2. No JDK and no Android SDK.
 
@@ -65,7 +66,7 @@ Consequence: a fully custom CiraFlix player is possible with VidRift. With CineL
 | Android playback | Untested on a device. `PlayerWebChromeClient.kt` answers player pop-ups with a window that loads nothing (without one VidRift says "Remove sandboxing to enable playback") and gives video real full screen. The navigation guard there also has to let the player frames through. | Before calling Android supported |
 | Ads | Blocked by default (owner's decision): `adblock.js` gives players a dead window and limits their scripts, and native code refuses new windows. It is how these sources are paid for, so they may change their checks to defeat it; the Settings switch is the fallback. | Retest when a source changes |
 | No sandbox | VidRift refuses to play inside a sandboxed iframe, so the ad blocker works from inside the frame instead. | Accepted |
-| IPC exposure on Android | Current WebViews report the sender's origin, so Tauri refuses frames. Very old ones do not, and there a frame may be able to call app commands, including the ones that read and erase the library. No command returns a token. | Test from inside a frame on a device |
+| IPC exposure on Android | Current WebViews report the sender's origin, so Tauri refuses frames. Very old ones do not, and there a frame may be able to call app commands, including the ones that read and erase the library or delete a signed-in account. No command returns a token. | Test from inside a frame on a device |
 | Health checks | "Reachable" means the server answers, not that a title will play. | Accepted |
 | Legal and distribution | Neither document states that the sources are licensed. Distributing the app could carry copyright liability, and Google Play would likely reject it. | Owner's decision |
 
@@ -90,7 +91,9 @@ src/
   metadata/     TMDB types, shaping and query hooks     (M3)
   playback/     watch progress and episode order        (M4)
   library/      saved titles, history, recommendations  (M5)
-src-tauri/      commands, window guards, token vault, TMDB, SQLite
+  account/      sign-in state and sync scheduling       (M7)
+src-tauri/      commands, window guards, token vault, TMDB, SQLite, account and sync
+supabase/       database migration and server function  (M7)
 ```
 
 Folders are created when they get real code.
@@ -111,11 +114,16 @@ To add a source: implement `Provider`, list it in `providers/index.ts` and add i
 - **A user's own token is kept by the OS:** Windows Credential Manager, or AES-GCM under an Android Keystore key.
 - **Source status is checked from the webview**, the same network path the player uses.
 - **CSP is closed** except for the two players, TMDB images and YouTube trailers.
+- **Accounts are handled natively** (`src-tauri/src/account.rs`), so tokens never reach the web layer. SQLite stays the source the app reads; changes are queued in an outbox and exchanged in batches, and the server keeps the later change.
 - **Every control does something.** A row or button appears only when there is something behind it.
+- **Android back closes what is open over a screen** (dialog, menu, dropdown, episode panel, update card). The listener is registered only while something is open, so the system keeps its own back behaviour otherwise (`src/platform/back.ts`).
+- **Long lists use `content-visibility`**, not a windowing library: off-screen cards and credits are not drawn.
 
 ### Recommendations
 
 Worked out on the device (`src/library/recommend.ts`); TMDB holds no profile of the viewer. Up to eight recent titles act as seeds, weighted by what was done with them (favorite, watched, watching, watchlist, only viewed) and fading over about two months. Candidates come from each seed's TMDB recommendations and similar titles, then are ranked by how often they recur and how well their genres and era match. Favorite actors and directors are those appearing in two or more seeds. "Not interested" and already known titles are left out. Resetting the profile ignores activity from before that moment.
+
+Marking an episode watched keeps the viewer's place: something part watched stays at the front of Continue Watching, otherwise the following episode is queued. Unmarking forgets that episode only.
 
 ### Player controls
 
@@ -130,7 +138,7 @@ The player screen offers only what the active source can do. With VidRift: play/
 - [x] Light, dark and system themes; accent, glass strength and motion settings
 - [x] Shared components, error boundary, toasts
 - [x] Floating navigation: auto-hide, mouse / swipe / keyboard reveal, pin option
-- [x] Back navigation, `Ctrl+1..5` shortcuts
+- [x] Back navigation, `Ctrl+1..6` shortcuts
 - [ ] Android: run `scripts/setup-android.ps1`, then build and test on a device
 
 ### M2 Providers (done on Windows)
@@ -165,11 +173,32 @@ The player screen offers only what the active source can do. With VidRift: play/
 - [x] Library screen with filtering and sorting; add from title pages, cards and the right-click menu
 - [x] Local recommendation rows on Home, with "Not interested"
 - [x] Settings: recommendations switch, clear history, reset profile, storage and cache
+- [x] Mark single episodes watched or not watched from the title page
+- [x] Finishing an episode no longer wipes the place already reached in the next one
+- [x] A library that cannot be opened says so, instead of looking empty
 - [ ] Try the library on a real Android device
 
-### M6 Polish
+### M6 Polish (done on Windows)
 
-- [ ] Android performance, virtualized lists, accessibility and consistency audit
+- [x] Entrance motion for dialogs, menus, dropdowns and the episode panel; bottom sheets on phones
+- [x] Player: loading cover with the title's artwork
+- [x] Android back closes overlays
+- [x] Home banner turns with a sideways swipe
+- [x] Phone title pages show episode descriptions
+- [x] Fewer re-renders as grid pages arrive; off-screen cards and credits are not drawn
+- [x] Keyboard focus ring on cards stays visible; larger banner dots
+- [x] Search: year filter for films and series
+- [x] Discover: series lists are labelled "On the air" and "Airing today"
+- [ ] Android: performance, safe areas, gestures and back button on a real device
+- [ ] Screen reader pass
+
+How it was checked (2026-12-24): unit tests, type check, lint, `cargo test`, `clippy`; the frontend driven in headless Edge at desktop and phone sizes, both themes, with a stand-in for the native side and sample data; a debug build of the desktop app for the database changes and the content security policy. The players were stubbed, so nothing here retests live playback.
+
+Known limits:
+
+- The player's own header does not hide during playback: the source's iframe takes the pointer, so there would be no way to bring it back. Full screen hides it.
+- TMDB search has no sorting and no filter beyond year. Discover has both.
+- "Recommended collections": TMDB offers no such list.
 
 ## Releases and auto-update
 

@@ -8,6 +8,9 @@ import type { Details } from '../metadata/types'
 import { latestPerTitle } from '../playback/progress'
 import { refOf, titleKey, type LibraryData, type Ref } from './state'
 
+/** The parts of the library that say what the viewer is interested in. */
+type Activity = Pick<LibraryData, 'titles' | 'marks' | 'entries' | 'views' | 'items' | 'collections'>
+
 export type Reason = 'favorite' | 'watched' | 'watching' | 'watchlist' | 'viewed'
 
 /** A title of the viewer's that says something about their taste. */
@@ -34,7 +37,7 @@ const SIGNAL: Record<Reason, number> = { favorite: 3, watched: 2, watching: 1.5,
 const HALF_LIFE = 60 * 24 * 60 * 60 * 1000
 const FLOOR = 0.25
 
-export function seedsFrom(library: LibraryData, now: number, since = 0, limit = 8): Seed[] {
+export function seedsFrom(library: Activity, now: number, since = 0, limit = 8): Seed[] {
   const seeds = new Map<string, Seed>()
   const note = (key: string, reason: Reason, at: number) => {
     if (at < since || key in library.marks.hidden) return
@@ -58,7 +61,7 @@ export function seedsFrom(library: LibraryData, now: number, since = 0, limit = 
 }
 
 /** Titles the viewer already knows about, which there is no point suggesting. */
-export function knownTitles(library: LibraryData): Set<string> {
+export function knownTitles(library: Activity): Set<string> {
   const { watched, watchlist, favorite, hidden } = library.marks
   return new Set([
     ...[watched, watchlist, favorite, hidden].flatMap((record) => Object.keys(record)),

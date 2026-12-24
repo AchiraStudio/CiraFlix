@@ -22,7 +22,7 @@ export function Slider({ label, value, min, max, step = 1, format, onChange }: P
         onChange={(event) => onChange(Number(event.target.value))}
         className="h-11 min-w-0 flex-1 accent-(--accent)"
       />
-      <output className="w-12 text-right text-sm text-ink-2 tabular-nums">{format(value)}</output>
+      <output className="min-w-12 text-right text-sm text-ink-2 tabular-nums">{format(value)}</output>
     </div>
   )
 }

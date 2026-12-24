@@ -29,7 +29,7 @@ export function Shelf({ title, children, action }: { title: string; children: Re
         </div>
       </div>
       {/* The vertical padding leaves room for cards to grow on hover. */}
-      <div ref={track} className="shelf -mx-2 flex snap-x scroll-px-2 gap-3 overflow-x-auto overscroll-x-contain px-2 py-2 sm:gap-4">
+      <div ref={track} className="-mx-2 flex snap-x scroll-px-2 gap-3 overflow-x-auto overscroll-x-contain px-2 py-2 sm:gap-4">
         {children}
       </div>
     </section>

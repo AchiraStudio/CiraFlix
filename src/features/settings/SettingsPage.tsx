@@ -6,6 +6,7 @@ import { Switch } from '../../components/ui/Switch'
 import { useSettings } from '../../settings/store'
 import { useToasts } from '../../stores/toast'
 import { AboutSection } from './AboutSection'
+import { AccountSection } from './AccountSection'
 import { PersonalizationSection } from './PersonalizationSection'
 import { PlaybackSection } from './PlaybackSection'
 import { SettingsRow, SettingsSection } from './SettingsSection'
@@ -21,6 +22,7 @@ export function SettingsPage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Settings" />
 
+      <AccountSection />
       <SourcesSection />
       <PlaybackSection />
       <PersonalizationSection />

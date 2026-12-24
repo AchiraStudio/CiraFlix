@@ -7,7 +7,7 @@ interface SettingsStore extends Settings {
   resetAppearance: () => void
 }
 
-// localStorage for now; settings move into SQLite with the rest of persistence in M5.
+// localStorage, not SQLite: the theme has to be read before the first paint.
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({

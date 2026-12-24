@@ -87,18 +87,30 @@ export interface Details extends RawItem {
   runtime?: number | null
   episode_run_time?: number[]
   genres: Named[]
+  /** US dollars; TMDB sends 0 when it does not know. Films only. */
+  budget?: number
+  revenue?: number
+  production_countries?: { name: string }[]
   original_language?: string
   spoken_languages?: { english_name: string }[]
   production_companies: Named[]
   created_by?: Named[]
   seasons?: SeasonSummary[]
   number_of_seasons?: number
-  last_episode_to_air?: { season_number: number; episode_number: number } | null
+  last_episode_to_air?: { season_number: number; episode_number: number; runtime?: number | null } | null
   credits?: { cast: CastMember[]; crew: CrewMember[] }
   aggregate_credits?: { cast: CastMember[]; crew: CrewMember[] }
   videos?: { results: Video[] }
   recommendations?: Page
   similar?: Page
+}
+
+export interface Review {
+  id: string
+  author: string
+  content: string
+  created_at: string
+  author_details?: { rating: number | null; avatar_path: string | null }
 }
 
 export interface Person {
@@ -110,5 +122,6 @@ export interface Person {
   place_of_birth: string | null
   profile_path: string | null
   known_for_department: string
+  also_known_as?: string[]
   combined_credits?: { cast: RawItem[]; crew: RawItem[] }
 }

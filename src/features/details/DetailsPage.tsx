@@ -2,42 +2,52 @@ import { Clapperboard, Play, RotateCcw, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Art, PersonIcon } from '../../components/media/Art'
+import { Backdrop } from '../../components/media/Backdrop'
 import { ErrorNote } from '../../components/media/ErrorNote'
+import { ABOUT_GRID, Facts } from '../../components/media/Facts'
 import { CardShelf } from '../../components/media/ListShelf'
 import { Shelf, ShelfItem } from '../../components/media/Shelf'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
+import { LongText } from '../../components/ui/LongText'
 import { Select } from '../../components/ui/Select'
-import { formatDate, formatRuntime, languageName, toCard, toCards, trailerOf } from '../../metadata/normalize'
+import { formatDate, formatRuntime, languageName, toCard, runtimeOf, toCards, trailerOf } from '../../metadata/normalize'
 import { useDetails } from '../../metadata/queries'
-import type { CastMember, CrewMember, Details, MediaType } from '../../metadata/types'
-import { recordView } from '../../library/actions'
+import type { Details, MediaType } from '../../metadata/types'
+import { recordView, setEpisodeWatched } from '../../library/actions'
 import { useLibrary } from '../../library/store'
-import { keyOf, resumeAt } from '../../playback/progress'
+import { nextEpisode } from '../../playback/episodes'
+import { clock, keyOf, resumeAt } from '../../playback/progress'
 import { requestFor } from '../player/request'
 import { usePlay } from '../player/usePlay'
 import { BackButton } from './BackButton'
+import { castOf, keyCredits, type Credit } from './credits'
 import { EpisodeList } from './EpisodeList'
 import { LibraryActions } from './LibraryActions'
+import { Notes } from './Notes'
+import { Reviews } from './Reviews'
 
-const clock = (seconds: number) => {
-  const h = Math.floor(seconds / 3600)
-  const m = String(Math.floor((seconds % 3600) / 60)).padStart(h ? 2 : 1, '0')
-  return `${h ? `${h}:` : ''}${m}:${String(seconds % 60).padStart(2, '0')}`
-}
+const SHELF_CAST = 20
 
-function PeopleShelf({ title, people }: { title: string; people: { person: CastMember | CrewMember; role: string }[] }) {
-  if (!people.length) return null
+function CastShelf({ cast, to }: { cast: Credit[]; to: string }) {
+  if (!cast.length) return null
   return (
-    <Shelf title={title}>
-      {people.map(({ person, role }) => (
-        <ShelfItem key={`${person.id}:${role}`}>
+    <Shelf
+      title="Cast"
+      action={
+        <Link to={to} className="rounded-control px-2 py-2 text-sm font-medium text-lead-text">
+          All cast and crew
+        </Link>
+      }
+    >
+      {cast.slice(0, SHELF_CAST).map((person) => (
+        <ShelfItem key={person.id}>
           <Link to={`/person/${person.id}`} className="group block rounded-control">
             <div className="overflow-hidden rounded-control">
-              <Art path={person.profile_path} size="w185" alt="" icon={PersonIcon} className="aspect-2/3 transition-transform duration-300 group-hover:scale-105" />
+              <Art path={person.profile} size="w185" alt="" icon={PersonIcon} className="aspect-2/3 transition-transform duration-300 group-hover:scale-105" />
             </div>
             <div className="mt-2 truncate text-[15px] font-medium">{person.name}</div>
-            <div className="truncate text-[13px] text-ink-3">{role}</div>
+            <div className="line-clamp-2 text-[13px] text-ink-3">{person.role}</div>
           </Link>
         </ShelfItem>
       ))}
@@ -45,51 +55,20 @@ function PeopleShelf({ title, people }: { title: string; people: { person: CastM
   )
 }
 
-const CREW_JOBS = ['Director', 'Screenplay', 'Writer', 'Story', 'Producer', 'Executive Producer', 'Original Music Composer', 'Director of Photography']
-
-function creditsOf(details: Details) {
-  const credits = details.aggregate_credits ?? details.credits
-  const cast = (credits?.cast ?? []).slice(0, 24).map((person) => ({
-    person,
-    role: person.character || person.roles?.map((r) => r.character).filter(Boolean)[0] || '',
-  }))
-  const jobsOf = (member: CrewMember) => member.jobs?.map((j) => j.job) ?? (member.job ? [member.job] : [])
-  const crew = (credits?.crew ?? [])
-    .flatMap((person) => {
-      const job = CREW_JOBS.find((j) => jobsOf(person).includes(j))
-      return job ? [{ person, role: job }] : []
-    })
-    .sort((a, b) => CREW_JOBS.indexOf(a.role) - CREW_JOBS.indexOf(b.role))
-    .filter((entry, index, all) => all.findIndex((other) => other.person.id === entry.person.id) === index)
-    .slice(0, 16)
-  const directors = (credits?.crew ?? []).filter((p) => jobsOf(p).includes('Director'))
-  return { cast, crew, directors }
-}
-
-function Facts({ rows }: { rows: [string, string][] }) {
-  return (
-    <dl className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-6 gap-y-4">
-      {rows
-        .filter(([, value]) => value)
-        .map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-sm text-ink-3">{label}</dt>
-            <dd className="mt-0.5 text-[15px]">{value}</dd>
-          </div>
-        ))}
-    </dl>
-  )
-}
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 })
+const money = (amount: number | undefined) => (amount ? dollars.format(amount) : '')
 
 function Title({ type, details }: { type: MediaType; details: Details }) {
   const card = toCard(details, type)!
   const entries = useLibrary((s) => s.entries)
-  const item = { type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating }
+  const genres = details.genres.map((g) => g.id).join(',')
+  const length = runtimeOf(details)
+  const item = { type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating, genres, runtime: length }
 
   // Remembered as recently viewed, once per visit.
   useEffect(() => {
-    recordView({ type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating })
-  }, [type, card.id, card.title, card.poster, card.backdrop, card.year, card.rating])
+    recordView({ type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating, genres, runtime: length })
+  }, [type, card.id, card.title, card.poster, card.backdrop, card.year, card.rating, genres, length])
   const play = usePlay()
   const [trailerOpen, setTrailerOpen] = useState(false)
   const request = requestFor({ ...card, type }, entries)
@@ -100,33 +79,29 @@ function Title({ type, details }: { type: MediaType; details: Details }) {
   const watching = request.media.kind === 'tv' ? request.media.season : 0
   const season = picked ?? (seasons.find((s) => s.season_number === watching) ?? seasons.find((s) => s.season_number > 0) ?? seasons[0])?.season_number
 
-  const { cast, crew, directors } = creditsOf(details)
+  const cast = castOf(details)
+  const makers = keyCredits(details)
   const trailer = trailerOf(details)
   const original = details.original_title ?? details.original_name
-  const makers = type === 'tv' ? (details.created_by ?? []) : directors
-  const runtime = formatRuntime(details.runtime ?? details.episode_run_time?.[0])
+  const runtime = formatRuntime(length)
 
   const episodeLabel = request.media.kind === 'tv' ? ` S${request.media.season} E${request.media.episode}` : ''
   const started = resume > 0 || (request.media.kind === 'tv' && entries[keyOf(request.media)] !== undefined)
 
   return (
     <>
-      <header className="bleed relative flex min-h-[min(68vh,36rem)] flex-col justify-end">
-        <Art path={card.backdrop} size="w1280" alt="" className="!absolute inset-0" />
-        <div aria-hidden className="absolute inset-0 bg-linear-to-t from-bg via-bg/65 to-bg/10" />
-        <div className="relative mb-auto">
-          <BackButton />
-        </div>
-        <div className="relative flex items-end gap-6 pt-20">
-          <Art path={card.poster} size="w342" alt="" className="hidden aspect-2/3 w-44 shrink-0 rounded-surface shadow-float md:block" />
+      <Backdrop path={card.backdrop} className="min-h-[min(72vh,40rem)]">
+        <div className="flex items-end gap-6">
+          <Art path={card.poster} size="w342" alt="" className="hidden aspect-2/3 w-48 shrink-0 rounded-surface shadow-float md:block" />
           <div className="min-w-0 max-w-3xl">
             <h1 className="text-3xl leading-tight font-bold tracking-tight sm:text-5xl">{card.title}</h1>
             {original && original !== card.title && <p className="mt-1 text-ink-2">{original}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-ink-2">
               {card.rating !== null && (
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-1 text-ink">
                   <Star aria-hidden className="size-4 fill-current text-accent-text" />
                   {card.rating.toFixed(1)}
+                  <span className="font-normal text-ink-2">({card.votes.toLocaleString()} votes)</span>
                 </span>
               )}
               {card.year && <span>{card.year}</span>}
@@ -150,9 +125,9 @@ function Title({ type, details }: { type: MediaType; details: Details }) {
             </div>
           </div>
         </div>
-      </header>
+      </Backdrop>
 
-      <div className="mt-5 flex flex-wrap gap-3">
+      <div className="mt-5 flex flex-wrap gap-3 max-sm:[&>button:first-child]:w-full">
         <Button onClick={() => play(request)}>
           <Play aria-hidden className="size-4 fill-current" />
           {resume ? `Resume${episodeLabel} at ${clock(resume)}` : `${started ? 'Continue' : 'Play'}${episodeLabel}`}
@@ -172,21 +147,44 @@ function Title({ type, details }: { type: MediaType; details: Details }) {
         <LibraryActions item={item} />
       </div>
 
-      {details.tagline && <p className="mt-6 text-lg text-ink-2 italic">{details.tagline}</p>}
-      <p className="mt-3 max-w-3xl leading-relaxed select-text">{details.overview || 'No description yet.'}</p>
-      {makers.length > 0 && (
-        <p className="mt-4 text-[15px]">
-          <span className="text-ink-3">{type === 'tv' ? 'Created by ' : 'Directed by '}</span>
-          {makers.slice(0, 4).map((person, index) => (
-            <span key={person.id}>
-              {index > 0 && ', '}
-              <Link to={`/person/${person.id}`} className="font-medium text-lead-text">
-                {person.name}
-              </Link>
-            </span>
-          ))}
-        </p>
-      )}
+      <div className={ABOUT_GRID}>
+        <div className="min-w-0">
+          {details.tagline && <p className="mb-2 text-lg text-ink-2 italic">{details.tagline}</p>}
+          <LongText text={details.overview || 'No description yet.'} />
+          {makers.length > 0 && (
+            <dl className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-6 gap-y-4">
+              {makers.map(({ label, people }) => (
+                <div key={label}>
+                  <dt className="text-[13px] text-ink-3">{label}</dt>
+                  <dd className="mt-0.5 text-[15px]">
+                    {people.map((person, index) => (
+                      <span key={person.id}>
+                        {index > 0 && ', '}
+                        <Link to={`/person/${person.id}`} className="font-medium text-lead-text">
+                          {person.name}
+                        </Link>
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <Notes item={item} />
+        </div>
+        <Facts
+          rows={[
+            [type === 'tv' ? 'First aired' : 'Released', formatDate(card.date)],
+            ['Status', details.status ?? ''],
+            ['Original language', details.original_language ? languageName(details.original_language) : ''],
+            ['Spoken', (details.spoken_languages ?? []).map((l) => l.english_name).join(', ')],
+            ['Country', (details.production_countries ?? []).map((c) => c.name).join(', ')],
+            ['Budget', money(details.budget)],
+            ['Box office', money(details.revenue)],
+            ['Production', details.production_companies.map((c) => c.name).join(', ')],
+          ]}
+        />
+      </div>
 
       {type === 'tv' && season !== undefined && (
         <section className="mt-8 max-w-4xl">
@@ -204,24 +202,18 @@ function Title({ type, details }: { type: MediaType; details: Details }) {
               tvId={details.id}
               season={season}
               onPlay={(episode) => play({ ...request, media: { kind: 'tv', tmdbId: details.id, ...episode } })}
+              onMark={(episode, seconds, on) => {
+                const aired = details.last_episode_to_air
+                const next = nextEpisode(seasons, episode, aired && { season: aired.season_number, episode: aired.episode_number })
+                setEpisodeWatched(item, episode, on, { seconds, next })
+              }}
             />
           </div>
         </section>
       )}
 
-      <PeopleShelf title="Cast" people={cast} />
-      <PeopleShelf title="Crew" people={crew} />
-
-      <Facts
-        rows={[
-          [type === 'tv' ? 'First aired' : 'Released', formatDate(card.date)],
-          ['Status', details.status ?? ''],
-          ['Original language', details.original_language ? languageName(details.original_language) : ''],
-          ['Spoken', (details.spoken_languages ?? []).map((l) => l.english_name).join(', ')],
-          ['Popularity', details.popularity ? Math.round(details.popularity).toLocaleString() : ''],
-          ['Production', details.production_companies.map((c) => c.name).join(', ')],
-        ]}
-      />
+      <CastShelf cast={cast} to={`/${type}/${details.id}/cast`} />
+      <Reviews type={type} id={details.id} />
 
       <CardShelf title="Recommended" cards={toCards(details.recommendations?.results, type)} />
       <CardShelf title={type === 'tv' ? 'Similar series' : 'Similar movies'} cards={toCards(details.similar?.results, type)} />
@@ -254,7 +246,7 @@ export function DetailsPage({ type }: { type: MediaType }) {
         <ErrorNote error={error} onRetry={() => void refetch()} />
       ) : (
         <div className="mt-4 space-y-4">
-          <div className="skeleton h-[40vh] rounded-surface" />
+          <div className="skeleton h-[50vh] rounded-surface" />
           <div className="skeleton h-8 w-1/2 rounded" />
           <div className="skeleton h-24 rounded" />
         </div>

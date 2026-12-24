@@ -1,4 +1,4 @@
-import { Bookmark, Eye, Heart, Play, type LucideIcon } from 'lucide-react'
+import { Bookmark, Eye, Heart, Play, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { Chip } from '../../components/ui/Chip'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -48,6 +48,7 @@ export function LibraryPage() {
   const [params, setParams] = useSearchParams()
   const tab: Tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'watchlist'
   const ready = useLibrary((s) => s.ready)
+  const failed = useLibrary((s) => s.failed)
 
   return (
     <>
@@ -62,6 +63,11 @@ export function LibraryPage() {
 
       {!ready ? (
         <div className="skeleton mt-5 h-64 rounded-surface" />
+      ) : failed ? (
+        // Saying "empty" here would read as if everything had been lost.
+        <EmptyState icon={TriangleAlert} title="Your library could not be opened">
+          Nothing was deleted. Close CiraFlix and open it again. Changes made now are not saved.
+        </EmptyState>
       ) : tab === 'watchlist' ? (
         <Marked kind="watchlist" icon={Bookmark} title="Your watchlist is empty" hint="Use the bookmark on any film or series to keep it for later." />
       ) : tab === 'favorites' ? (

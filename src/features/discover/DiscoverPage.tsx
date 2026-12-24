@@ -7,9 +7,7 @@ import { Select } from '../../components/ui/Select'
 import { languageName, today } from '../../metadata/normalize'
 import { useGenres } from '../../metadata/queries'
 import { LANGUAGES } from '../../settings/schema'
-import { discoverQuery, listPath, readFilters, SORTS, VIEWS, type Filters } from './filters'
-
-const years = Array.from({ length: new Date().getFullYear() - 1919 }, (_, i) => String(new Date().getFullYear() - i))
+import { discoverQuery, listPath, readFilters, SORTS, viewLabel, VIEWS, YEARS, type Filters } from './filters'
 
 export function DiscoverPage() {
   const [params, setParams] = useSearchParams()
@@ -49,7 +47,7 @@ export function DiscoverPage() {
         <div className="shelf flex max-w-full gap-2 overflow-x-auto">
           {VIEWS.map((view) => (
             <Chip key={view.value} pressed={filters.view === view.value} onClick={() => set({ view: view.value })}>
-              {view.label}
+              {viewLabel(view, filters.type)}
             </Chip>
           ))}
         </div>
@@ -63,7 +61,7 @@ export function DiscoverPage() {
               label="Year"
               value={filters.year}
               onChange={(year) => set({ year })}
-              options={[{ value: '', label: 'Any year' }, ...years.map((y) => ({ value: y, label: y }))]}
+              options={[{ value: '', label: 'Any year' }, ...YEARS.map((y) => ({ value: y, label: y }))]}
             />
             <Select
               label="Rating"

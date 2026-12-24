@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useCloseOnBack } from '../../platform/back'
 
 /** Built on the native dialog, which traps focus and closes on Escape by itself. */
 export function Dialog({
@@ -15,6 +16,7 @@ export function Dialog({
   narrow?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  useCloseOnBack(onClose)
 
   useEffect(() => {
     const element = dialog.current
@@ -34,7 +36,8 @@ export function Dialog({
       }}
       // A click on the dialog itself, not its content, is a click on the backdrop.
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      className={`m-auto max-w-none rounded-surface border border-line bg-raised p-0 text-ink shadow-float ${narrow ? 'w-[min(26rem,calc(100vw-2rem))]' : 'w-[min(60rem,calc(100vw-2rem))]'}`}
+      // On a phone it rises from the bottom edge, within reach of a thumb.
+      className={`m-auto max-w-none rounded-surface border border-line bg-raised p-0 text-ink shadow-float max-sm:mb-0 max-sm:!w-full max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-(--safe-bottom) ${narrow ? 'w-[min(26rem,calc(100vw-2rem))]' : 'w-[min(60rem,calc(100vw-2rem))]'}`}
     >
       <div className="flex items-center justify-between gap-4 py-2 pr-2 pl-4">
         <h2 className="truncate font-semibold">{title}</h2>

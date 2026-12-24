@@ -1,7 +1,9 @@
 import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
+import { useAccount } from '../../account/store'
 import { DESTINATIONS } from '../../app/destinations'
+import { Avatar } from '../../features/account/shared'
 import { useSettings } from '../../settings/store'
 import { useAutoHideNav } from './useAutoHideNav'
 import { useTabNavigation } from './useTabNavigation'
@@ -10,10 +12,11 @@ export function FloatingNav() {
   const { pathname } = useLocation()
   const pinned = useSettings((s) => s.pinNav)
   const goTo = useTabNavigation()
+  const account = useAccount((s) => s.status)
   const reduced = useReducedMotionConfig()
   const { visible, controller } = useAutoHideNav(pinned, pathname)
 
-  // Ctrl/Cmd + 1..5 jumps between destinations.
+  // Ctrl/Cmd + 1..6 jumps between destinations.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
@@ -40,7 +43,7 @@ export function FloatingNav() {
         onPointerDown={() => controller.show()}
         onFocus={(event) => event.target.matches(':focus-visible') && controller.hold('focus')}
         onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && controller.release('focus')}
-        className="glass flex gap-1 rounded-bar p-1.5 shadow-float"
+        className="glass flex gap-1 rounded-bar p-1.5 shadow-float max-sm:gap-0 max-sm:p-1"
       >
         {DESTINATIONS.map(({ path, label, icon: Icon }, index) => {
           // Title and person pages belong to whichever tab they were opened from.
@@ -55,7 +58,7 @@ export function FloatingNav() {
               data-tip={`${label} (Ctrl+${index + 1})`}
               onClick={() => goTo(path)}
               whileTap={{ scale: 0.92 }}
-              className={`relative flex h-12 min-w-12 items-center justify-center gap-2 rounded-[18px] px-3 text-[15px] font-semibold transition-colors ${active ? 'text-accent-ink' : 'text-ink-2 hover:text-ink'}`}
+              className={`relative flex h-12 min-w-12 items-center justify-center gap-2 rounded-[18px] px-3 text-[15px] font-semibold transition-colors max-sm:min-w-11 max-sm:gap-1.5 max-sm:px-2.5 max-sm:text-sm ${active ? 'text-accent-ink' : 'text-ink-2 hover:text-ink'}`}
             >
               {active && (
                 <motion.span
@@ -64,7 +67,11 @@ export function FloatingNav() {
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                 />
               )}
-              <Icon aria-hidden className="relative size-[22px]" strokeWidth={active ? 2.25 : 1.75} />
+              {path === '/profile' && account?.email ? (
+                <Avatar status={account} className="relative size-6 text-xs" />
+              ) : (
+                <Icon aria-hidden className="relative size-[22px]" strokeWidth={active ? 2.25 : 1.75} />
+              )}
               {active && <span className="relative pr-1">{label}</span>}
             </motion.button>
           )

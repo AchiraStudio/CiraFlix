@@ -1,6 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useCloseOnBack } from '../../platform/back'
 import { place } from './placement'
 
 interface Props<T extends string> {
@@ -20,6 +21,7 @@ export function Select<T extends string>({ label, value, options, onChange, clas
   const typed = useRef({ text: '', at: 0 })
   const id = useId()
   const selected = options.findIndex((o) => o.value === value)
+  useCloseOnBack(() => setOpen(false), open)
 
   const show = () => {
     setActive(Math.max(0, selected))

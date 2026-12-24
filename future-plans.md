@@ -42,8 +42,14 @@ The existing project plan identifies these milestones:
 | M2 | Streaming provider integration | Completed on Windows |
 | M3 | TMDB metadata and discovery | Completed |
 | M4 | Playback experience | Completed on Windows |
-| M5 | Personalization | Not started |
-| M6 | Polish and release readiness | Not started |
+| M5 | Personalization | Completed on Windows |
+| M6 | Polish and release readiness | Completed on Windows |
+| M7 | Accounts and cloud sync | Partly complete (2026-12-24): accounts and sync work on Windows |
+| M8 | Smart library | Completed on Windows (2026-12-24) |
+
+Android builds in CI but no part of it has been run on a device. Details are in [plan.md](plan.md).
+
+A Supabase project holds accounts and synced libraries. Its schema is in `supabase/migrations/` and its one server function in `supabase/functions/`.
 
 ### Known validation gaps
 
@@ -80,6 +86,30 @@ The order can change. In particular, M8 can be developed locally before M7 cloud
 
 **Priority:** High  
 **Goal:** Let users securely access their personal CiraFlix data across Windows and Android while preserving guest mode.
+
+**Status: partly complete, 2026-12-24.** Accounts and sync work on Windows. Nothing here has run on Android.
+
+Done:
+
+- Optional accounts with email and password, or Google or GitHub (Windows). Guests are unaffected. Both have been tried in the desktop app; the same email address opens the same account.
+- Sync of saved titles, marks, progress, history, collections and their order, ratings, notes, hidden titles, and playback and recommendation preferences. Appearance stays on each device.
+- Local-first: changes are queued while offline and sent later. The later change wins, and deletions are kept as markers so they do not come back.
+- A device that already has a library asks whether to add it to the account or replace it.
+- Row Level Security on one table of records (instead of the tables suggested in 7.5). Only the refresh token is stored, in the system's credential vault, and tokens never reach the web layer.
+- Sign out (this device, the others, or all), with or without removing the library; change password; delete the account; export the library to Downloads (desktop).
+- A list of signed-in devices with sign-out for each. It takes effect on the device's next request, not when its access token expires.
+- A storage limit per account: 100,000 records or 25 MB.
+- A privacy page (`docs/privacy.html`) and, in the app, what an account stores.
+- A Profile tab: name and picture, what follows you, signed-in devices and security. Guests sign in there, and the choice about an existing library is made there. On Windows the sign-in tab closes itself when the browser allows it, and CiraFlix comes back to the front.
+
+Checked: 43 isolation, session and limit tests against the real project, two devices syncing through the real service, and sign-up, sync, restart, export and deletion in the desktop app.
+
+Open, before this milestone can be called complete:
+
+- **Google and GitHub on Android:** needs a deep link back to the app.
+- **Email verification and password reset:** both need an SMTP service. Until then addresses are not verified and a forgotten password cannot be recovered.
+- **Android:** not yet compiled or run with these changes.
+- **Not built:** profiles (whether one account has several is still an open decision), and anything that limits how many accounts are created beyond Supabase's own rate limits.
 
 ## 7.1 Authentication
 
@@ -221,6 +251,20 @@ Migration must:
 **Priority:** High  
 **Goal:** Turn the Library into a complete personal media organizer.
 
+**Status: completed on Windows, 2026-12-24.** Not yet run on an Android device.
+
+- Filters by title, type, status (unwatched, in progress, completed), genre and release year; sorting by date added, title, year, TMDB rating, your rating and runtime.
+- Collections with a description, your own order, duplication and archiving. The first three titles in your order are the cover.
+- History by title, or every film and episode by day, with removal of one entry and correction of a playback position.
+- Private rating (1 to 10) and note per title, with a spoiler flag.
+
+Limits, on purpose:
+
+- History keeps one line per film or episode (the last time it was played), not one per viewing. A full viewing log belongs with M10's statistics.
+- A series shows as completed only when you mark it watched; finishing its last episode does not do that yet.
+- There is no separate poster upload for a collection: the order decides the cover.
+- Titles saved before this milestone have no genre or runtime until the Library looks them up, 40 per visit.
+
 ## Features
 
 ### Watchlist and favorites
@@ -284,6 +328,8 @@ Example collections:
 
 **Priority:** Medium  
 **Goal:** Make discovery more expressive and useful than basic trending and genre browsing.
+
+**Already in the app:** Discover filters by genre, year, rating, language and type, sorted by TMDB and kept in the address; "Not interested" hides titles from recommendations, with one button to show them all again.
 
 ## Features
 
@@ -529,6 +575,8 @@ Use official, user-authorized APIs and follow their current terms and rate limit
 **Priority:** Ongoing  
 **Goal:** Improve the playback experience without pretending all providers expose the same capabilities.
 
+**Already in the app:** a loading cover, a slow-start warning, an offline notice, one-tap switching to the other source, and controls that follow the active source. The capability matrix is in [plan.md](plan.md).
+
 ## Features to investigate
 
 - Remember preferred provider per title, where a stable title mapping exists.
@@ -644,12 +692,12 @@ A practical sequence that reduces risk:
 
 ### Before M7
 
-1. Finish M5 personalization and M6 polish.
-2. Test Android playback on physical devices.
+1. ~~Finish M5 personalization and M6 polish.~~ Done on Windows.
+2. Test Android on physical devices: playback, back button, gestures, safe areas, performance.
 3. Test Android update installation and signing verification.
-4. Audit provider capabilities and document limitations.
+4. ~~Audit provider capabilities and document limitations.~~ Done; see [plan.md](plan.md).
 5. Review streaming-source terms, licensing status, and distribution requirements.
-6. Add backup/export for local library data.
+6. ~~Add backup/export for local library data.~~ Export is on desktop. There is no import yet.
 
 ### M7
 

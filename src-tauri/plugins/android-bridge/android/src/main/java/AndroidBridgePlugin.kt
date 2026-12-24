@@ -37,16 +37,21 @@ private const val RELEASES = "https://github.com/AchiraStudio/CiraFlix/releases"
 private const val MANIFEST_URL = "$RELEASES/latest/download/android.json"
 private const val STATUS_ACTION = "com.ciraflix.bridge.STATUS"
 
-// The token is encrypted with a key that never leaves the Android Keystore.
+// Secrets are encrypted with a key that never leaves the Android Keystore.
 private const val KEY_ALIAS = "ciraflix.secrets"
 private const val SECRETS_FILE = "ciraflix.secrets"
-private const val SECRET_NAME = "tmdb"
 private const val CIPHER = "AES/GCM/NoPadding"
 private const val IV_BYTES = 12
 
 @InvokeArg
 class SecretArgs {
+    lateinit var name: String
     lateinit var value: String
+}
+
+@InvokeArg
+class SecretName {
+    lateinit var name: String
 }
 
 @InvokeArg
@@ -126,21 +131,21 @@ class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun saveSecret(invoke: Invoke) = inBackground(invoke) {
-        val value = invoke.parseArgs(SecretArgs::class.java).value
+        val args = invoke.parseArgs(SecretArgs::class.java)
         val cipher = Cipher.getInstance(CIPHER)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val sealed = cipher.iv + cipher.doFinal(value.toByteArray())
-        val saved = secrets().edit().putString(SECRET_NAME, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
-        check(saved) { "Android could not save the token" }
+        val sealed = cipher.iv + cipher.doFinal(args.value.toByteArray())
+        val saved = secrets().edit().putString(args.name, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
+        check(saved) { "Android could not save the secret" }
         invoke.resolve()
     }
 
     @Command
     fun readSecret(invoke: Invoke) = inBackground(invoke) {
         val result = JSObject()
-        secrets().getString(SECRET_NAME, null)?.let { stored ->
+        secrets().getString(invoke.parseArgs(SecretName::class.java).name, null)?.let { stored ->
             // A backup restored onto another phone has the text but not the key.
-            // Treat that as "no token" so it can simply be entered again.
+            // Treat that as "nothing saved" so it can simply be entered again.
             runCatching {
                 val sealed = Base64.decode(stored, Base64.NO_WRAP)
                 val cipher = Cipher.getInstance(CIPHER)
@@ -153,7 +158,8 @@ class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun removeSecret(invoke: Invoke) = inBackground(invoke) {
-        check(secrets().edit().remove(SECRET_NAME).commit()) { "Android could not remove the token" }
+        val name = invoke.parseArgs(SecretName::class.java).name
+        check(secrets().edit().remove(name).commit()) { "Android could not remove the secret" }
         invoke.resolve()
     }
 

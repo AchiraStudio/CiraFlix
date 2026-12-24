@@ -8,7 +8,7 @@ import { useCollectionPicker } from './picker'
 export const saveable = (card: Card): Saveable | null =>
   card.type === 'person'
     ? null
-    : { type: card.type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating }
+    : { type: card.type, id: card.id, title: card.title, poster: card.poster, backdrop: card.backdrop, year: card.year, rating: card.rating, genres: card.genres?.join(',') }
 
 /** The library entries of a card's right-click menu. */
 export function libraryItems(card: Card, recommended = false): MenuItem[] {
