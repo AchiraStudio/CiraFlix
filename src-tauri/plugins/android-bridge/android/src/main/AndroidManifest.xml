@@ -4,4 +4,18 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets Android 12+ apply a self-update without a confirmation dialog. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <application>
+        <!-- The way back from the browser after signing in: ciraflix://return -->
+        <activity
+            android:name="com.ciraflix.bridge.ReturnActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ciraflix" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

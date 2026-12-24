@@ -117,6 +117,8 @@ jobs:
           if-no-files-found: error
 
   publish:
+    # A run started by hand on another branch builds the installers without releasing them.
+    if: github.ref == 'refs/heads/main'
     needs: [prepare, windows, android]
     runs-on: ubuntu-latest
     permissions:

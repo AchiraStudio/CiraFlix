@@ -12,7 +12,6 @@ use std::{
 };
 use tauri::{async_runtime::spawn_blocking, AppHandle, Manager};
 
-#[cfg(desktop)]
 mod oauth;
 
 /// Public by design: the key only says which app is calling. What a signed-in
@@ -529,13 +528,9 @@ pub struct Providers {
     github: bool,
 }
 
-/// Which outside sign-ins the project has switched on. They need a browser to
-/// return to the app, which only the desktop build can do.
+/// Which outside sign-ins the project has switched on.
 #[tauri::command]
 pub async fn account_providers(app: AppHandle) -> Result<Providers, String> {
-    if !cfg!(desktop) {
-        return Ok(Providers::default());
-    }
     static KNOWN: OnceLock<(bool, bool)> = OnceLock::new();
     run(app, |_, account, _| {
         let (google, github) = match KNOWN.get() {
@@ -574,21 +569,14 @@ pub async fn account_sign_in(
 #[tauri::command]
 pub async fn account_sign_in_with(app: AppHandle, provider: String) -> Result<Status, String> {
     run(app, move |app, account, library| {
+        let value = oauth::sign_in(app, &account.api, &provider);
+        // The browser is in front by now. Coming forward is a courtesy, so a refusal is ignored.
         #[cfg(desktop)]
-        {
-            let value = oauth::sign_in(&account.api, &provider);
-            // The browser is in front by now. Coming forward is a courtesy, so a refusal is ignored.
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-            adopt(app, account, library, value?)
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
         }
-        #[cfg(not(desktop))]
-        {
-            let _ = (app, account, library, provider);
-            Err("This sign-in is not available on this device yet.".into())
-        }
+        adopt(app, account, library, value?)
     })
     .await
 }

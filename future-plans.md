@@ -106,7 +106,7 @@ Checked: 43 isolation, session and limit tests against the real project, two dev
 
 Open, before this milestone can be called complete:
 
-- **Google and GitHub on Android:** needs a deep link back to the app.
+- **Google and GitHub on Android:** built, with the same loopback redirect as Windows and a `ciraflix://return` link back to the app. Not yet confirmed on a device.
 - **Email verification and password reset:** both need an SMTP service. Until then addresses are not verified and a forgotten password cannot be recovered.
 - **Android:** not yet compiled or run with these changes.
 - **Not built:** profiles (whether one account has several is still an open decision), and anything that limits how many accounts are created beyond Supabase's own rate limits.

@@ -1,6 +1,7 @@
 package com.ciraflix.bridge
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -60,6 +61,11 @@ class AdBlockingArgs {
 }
 
 @InvokeArg
+class UrlArgs {
+    lateinit var url: String
+}
+
+@InvokeArg
 class InstallArgs {
     lateinit var onProgress: Channel
 }
@@ -78,6 +84,18 @@ class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
     fun setAdBlocking(invoke: Invoke) {
         PlayerWebChromeClient.blockAds = invoke.parseArgs(AdBlockingArgs::class.java).enabled
         invoke.resolve()
+    }
+
+    @Command
+    fun openUrl(invoke: Invoke) {
+        val url = Uri.parse(invoke.parseArgs(UrlArgs::class.java).url)
+        try {
+            // Its own task, so returning to CiraFlix does not have to close the browser.
+            activity.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            invoke.resolve()
+        } catch (error: ActivityNotFoundException) {
+            invoke.reject("No browser was found on this device.")
+        }
     }
 
     @Command

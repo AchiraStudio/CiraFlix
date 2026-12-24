@@ -1,5 +1,5 @@
-//! The Android side of CiraFlix: self-updates, secret storage and the ad
-//! blocker's switch. The plugin
+//! The Android side of CiraFlix: self-updates, secret storage, opening the
+//! browser for sign-in and the ad blocker's switch. The plugin
 //! grants no permissions, so only the app's Rust code can call it, never the web
 //! layer. The release URL is also fixed in the Kotlin code.
 #![cfg(target_os = "android")]
@@ -54,6 +54,19 @@ pub fn install<R: Runtime, T: Serialize>(app: &AppHandle<R>, on_progress: Channe
     app.state::<Bridge<R>>()
         .0
         .run_mobile_plugin::<()>("install", InstallArgs { on_progress })
+        .map_err(|error| error.to_string())
+}
+
+#[derive(Serialize)]
+struct UrlArgs<'a> {
+    url: &'a str,
+}
+
+/// Opens an address in the system browser.
+pub fn open_url<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<(), String> {
+    app.state::<Bridge<R>>()
+        .0
+        .run_mobile_plugin::<()>("openUrl", UrlArgs { url })
         .map_err(|error| error.to_string())
 }
 
