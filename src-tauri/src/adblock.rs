@@ -23,3 +23,13 @@ pub fn set_ad_blocking(app: AppHandle, enabled: bool) -> Result<(), String> {
     let _ = app;
     Ok(())
 }
+
+/// Taps the screen for someone using a remote, which cannot click inside the
+/// player's frame. Does nothing on desktop.
+#[tauri::command]
+pub fn player_tap(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    tauri_plugin_android_bridge::tap(&app, x, y)?;
+    let _ = (app, x, y);
+    Ok(())
+}

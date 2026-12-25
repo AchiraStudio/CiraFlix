@@ -10,10 +10,13 @@ import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.webkit.WebView
 import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
@@ -61,6 +64,12 @@ class AdBlockingArgs {
 }
 
 @InvokeArg
+class TapArgs {
+    var x: Double = 0.0
+    var y: Double = 0.0
+}
+
+@InvokeArg
 class UrlArgs {
     lateinit var url: String
 }
@@ -74,8 +83,10 @@ private class Release(val version: String, val notes: String, val url: String, v
 
 @TauriPlugin
 class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
+    private var page: WebView? = null
 
     override fun load(webView: WebView) {
+        page = webView
         // Posted so it runs after Tauri has installed its own client, which this one wraps.
         webView.post { PlayerWebChromeClient.install(activity, webView) }
     }
@@ -84,6 +95,23 @@ class AndroidBridgePlugin(private val activity: Activity) : Plugin(activity) {
     fun setAdBlocking(invoke: Invoke) {
         PlayerWebChromeClient.blockAds = invoke.parseArgs(AdBlockingArgs::class.java).enabled
         invoke.resolve()
+    }
+
+    /** For remote controls: a touch the player frame counts as a real click. */
+    @Command
+    fun tap(invoke: Invoke) {
+        val args = invoke.parseArgs(TapArgs::class.java)
+        val view = page ?: return invoke.reject("The page is not ready.")
+        view.post {
+            val start = SystemClock.uptimeMillis()
+            for ((action, delay) in listOf(MotionEvent.ACTION_DOWN to 0L, MotionEvent.ACTION_UP to 50L)) {
+                val event = MotionEvent.obtain(start, start + delay, action, args.x.toFloat(), args.y.toFloat(), 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                view.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            invoke.resolve()
+        }
     }
 
     @Command

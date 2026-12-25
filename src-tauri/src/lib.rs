@@ -58,6 +58,7 @@ pub fn run() {
             library::library_apply,
             library::library_size,
             adblock::set_ad_blocking,
+            adblock::player_tap,
             update::update_check,
             update::update_install,
             tmdb::tmdb_get,

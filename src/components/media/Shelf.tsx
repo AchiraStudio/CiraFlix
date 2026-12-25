@@ -13,7 +13,7 @@ export function Shelf({ title, children, action }: { title: string; children: Re
         <h2 className="text-lg font-semibold sm:text-xl">{title}</h2>
         <div className="flex items-center gap-1">
           {action}
-          <div className="hidden opacity-0 transition-opacity group-focus-within/shelf:opacity-100 group-hover/shelf:opacity-100 [@media(hover:hover)]:flex">
+          <div data-tv-skip className="hidden opacity-0 transition-opacity group-focus-within/shelf:opacity-100 group-hover/shelf:opacity-100 [@media(hover:hover)]:flex">
             {([-1, 1] as const).map((direction) => (
               <button
                 key={direction}

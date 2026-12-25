@@ -30,6 +30,8 @@ import { hasTitleBar, setAdBlocking, setWindowFullscreen } from '../platform'
 import type { MotionPref } from '../settings/schema'
 import { useSettings } from '../settings/store'
 import { useAppearance } from '../settings/useAppearance'
+import { useTvMode } from '../tv/mode'
+import { useRemote } from '../tv/useRemote'
 import { useScrollMemory } from './useScrollMemory'
 
 const REDUCED_MOTION: Record<MotionPref, 'user' | 'always' | 'never'> = {
@@ -97,6 +99,8 @@ export function App() {
   useAppearance()
   useUpdateSchedule()
   useAccountSync()
+  useRemote()
+  const tv = useTvMode()
   const prompting = useUpdatePrompt()
   const motionPref = useSettings((s) => s.motion)
   const blockAds = useSettings((s) => s.blockAds)
@@ -113,7 +117,7 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion={REDUCED_MOTION[motionPref]}>
+      <MotionConfig reducedMotion={tv ? 'always' : REDUCED_MOTION[motionPref]}>
         <BrowserRouter>
           <div aria-hidden className="ambient pointer-events-none fixed inset-0" />
           {/* Inert while the update dialog is up, so focus and clicks stay in it. */}

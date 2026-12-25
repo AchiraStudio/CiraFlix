@@ -128,6 +128,26 @@ h3 {
   outline-offset: 2px;
 }
 
+/* TV mode: seen from across a room, on very modest hardware. */
+:root[data-tv] :focus-visible {
+  outline-width: 4px;
+}
+:root[data-tv] .skeleton {
+  animation: none;
+}
+:root[data-tv] .glass {
+  backdrop-filter: none;
+}
+:root[data-tv] .ambient {
+  display: none;
+}
+/* Boxes that report a 1080p screen at 1x would otherwise be unreadably small. */
+@media (width >= 100rem) {
+  :root[data-tv] {
+    font-size: 130%;
+  }
+}
+
 /* Frosted glass, for floating layers only. At strength 0 it is a solid panel. */
 @utility glass {
   background: rgb(var(--glass-rgb) / calc(1 - 0.38 * var(--glass)));
@@ -160,7 +180,8 @@ h3 {
 :root[data-motion='reduced'] *,
 :root[data-motion='reduced'] *::before,
 :root[data-motion='reduced'] *::after {
-  transition-duration: 0.01ms !important;
+  /* Not merely short: a menu made visible must be focusable at once. */
+  transition: none !important;
   animation-duration: 0.01ms !important;
 }
 

@@ -3,6 +3,7 @@ import { PROVIDER_IDS, type ProviderId, type Quality } from '../providers'
 export const THEMES = ['system', 'light', 'dark'] as const
 export const LEADS = ['sky', 'tangerine'] as const
 export const MOTION_PREFS = ['system', 'reduced', 'full'] as const
+export const TV_MODES = ['auto', 'on', 'off'] as const
 export const QUALITIES: readonly Quality[] = ['auto', '1080p', '720p', '480p']
 /** Offered for subtitles, audio and the Discover filter. */
 export const LANGUAGES = [
@@ -12,6 +13,7 @@ export const LANGUAGES = [
 export type ThemePref = (typeof THEMES)[number]
 export type ColorLead = (typeof LEADS)[number]
 export type MotionPref = (typeof MOTION_PREFS)[number]
+export type TvModePref = (typeof TV_MODES)[number]
 export type Language = '' | (typeof LANGUAGES)[number]
 
 export interface Settings {
@@ -21,6 +23,8 @@ export interface Settings {
   /** Frosted glass strength, 0 (solid) to 100. */
   glass: number
   pinNav: boolean
+  /** Remote control layout and a lighter display. */
+  tvMode: TvModePref
   /** The streaming source used when something is played. */
   source: ProviderId
   quality: Quality
@@ -42,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: 'system',
   glass: 70,
   pinNav: false,
+  tvMode: 'auto',
   source: 'vidrift',
   quality: 'auto',
   subtitleLanguage: '',
@@ -71,6 +76,7 @@ export function sanitizeSettings(stored: unknown): Settings {
     motion: oneOf(MOTION_PREFS, raw.motion, DEFAULT_SETTINGS.motion),
     glass: Math.round(Math.min(100, Math.max(0, glass))),
     pinNav: flag(raw.pinNav, DEFAULT_SETTINGS.pinNav),
+    tvMode: oneOf(TV_MODES, raw.tvMode, DEFAULT_SETTINGS.tvMode),
     source: oneOf(PROVIDER_IDS, raw.source, DEFAULT_SETTINGS.source),
     quality: oneOf(QUALITIES, raw.quality, DEFAULT_SETTINGS.quality),
     subtitleLanguage: language(raw.subtitleLanguage),

@@ -4,7 +4,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets Android 12+ apply a self-update without a confirmation dialog. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <application>
+    <!-- TV boxes have no touchscreen; the banner is their launcher icon. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <application android:banner="@drawable/tv_banner">
         <!-- The way back from the browser after signing in: ciraflix://return -->
         <activity
             android:name="com.ciraflix.bridge.ReturnActivity"

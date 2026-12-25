@@ -114,3 +114,17 @@ pub fn set_ad_blocking<R: Runtime>(app: &AppHandle<R>, enabled: bool) -> Result<
         .run_mobile_plugin::<()>("setAdBlocking", AdBlockingArgs { enabled })
         .map_err(|error| error.to_string())
 }
+
+#[derive(Serialize)]
+struct TapArgs {
+    x: f64,
+    y: f64,
+}
+
+/// Touches the webview at a point given in screen pixels.
+pub fn tap<R: Runtime>(app: &AppHandle<R>, x: f64, y: f64) -> Result<(), String> {
+    app.state::<Bridge<R>>()
+        .0
+        .run_mobile_plugin::<()>("tap", TapArgs { x, y })
+        .map_err(|error| error.to_string())
+}

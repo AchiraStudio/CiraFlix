@@ -15,6 +15,8 @@ import { keyOf } from '../../playback/progress'
 import { PROVIDER_IDS, PROVIDER_OPTIONS, PROVIDERS, type Episode, type Media, type PlayerEvent, type ProviderId } from '../../providers'
 import { useSettings } from '../../settings/store'
 import { useSession } from '../../stores/session'
+import { useTvMode } from '../../tv/mode'
+import { tapPlayer } from '../../platform'
 import { useCloseOnBack } from '../../platform/back'
 import { useToasts } from '../../stores/toast'
 import { EpisodeList } from '../details/EpisodeList'
@@ -44,6 +46,10 @@ function Player(request: PlayRequest) {
   const navigate = useNavigate()
   const online = useOnline()
   const frame = useRef<HTMLIFrameElement>(null)
+  const tv = useTvMode()
+  // The stand-in for the player that a remote can focus.
+  const surface = useRef<HTMLButtonElement>(null)
+  const [watchingFrame, setWatchingFrame] = useState(false)
 
   const freshLoad = (media: Media, source: ProviderId, attempt: number, startOver = false) =>
     createLoad(media, source, attempt, {
@@ -146,6 +152,8 @@ function Player(request: PlayRequest) {
       case 'exit':
         return void navigate(-1)
       case 'needs-click': {
+        // A remote cannot click inside the player, so the app taps it.
+        if (tv) return tap()
         const hint = 'Click inside the player once, then keyboard shortcuts work.'
         const { toasts, push } = useToasts.getState()
         return toasts.some((t) => t.message === hint) ? undefined : push(hint)
@@ -200,6 +208,29 @@ function Player(request: PlayRequest) {
     }
   }
 
+  const tap = () => {
+    const box = frame.current?.getBoundingClientRect()
+    if (!box) return
+    void tapPlayer(box.left + box.width / 2, box.top + box.height / 2).then(() => {
+      // The tap hands the keys to the other page; take them back.
+      setTimeout(() => {
+        window.focus()
+        surface.current?.focus()
+      }, 200)
+    })
+  }
+
+  /** OK or play/pause on the remote. */
+  const press = () => {
+    const controls = provider.controls
+    if (controls && state.current.started) send(controls.toggle(state.current.paused))
+    else tap()
+  }
+
+  useEffect(() => {
+    if (tv) surface.current?.focus()
+  }, [tv, load.frame])
+
   const onLoad = () => {
     setShown(load.frame)
     setLoaded((n) => n + 1)
@@ -240,7 +271,10 @@ function Player(request: PlayRequest) {
       if (target.closest('input, textarea, [role=listbox], [role=menu], [role=radiogroup]')) return
       const key = event.key.toLowerCase()
       const controls = provider.controls
-      if (key === 'f') fullscreen()
+      if (key === 'mediaplaypause' || (key === 'mediaplay' && state.current.paused) || (key === 'mediapause' && !state.current.paused)) press()
+      else if (controls && (key === 'mediafastforward' || key === 'mediarewind')) send(controls.skip(key === 'mediarewind' ? -10 : 10))
+      else if (key === 'mediatracknext' && next) playEpisode(next)
+      else if (key === 'f') fullscreen()
       else if (key === 'escape') {
         if (panel) setPanel(false)
         else void navigate(-1)
@@ -259,7 +293,9 @@ function Player(request: PlayRequest) {
 
   return (
     <main className="relative flex h-full flex-col bg-bg pt-[calc(var(--safe-top)+var(--titlebar))] pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left)">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+      <div
+        className={`flex flex-wrap items-center gap-2 px-3 py-2 ${tv ? 'absolute inset-x-0 top-0 z-20 bg-bg/90' : ''} ${tv && watchingFrame ? 'opacity-0' : ''}`}
+      >
         <IconButton label="Back" onClick={() => void navigate(-1)}>
           <ArrowLeft aria-hidden className="size-5" />
         </IconButton>
@@ -296,13 +332,16 @@ function Player(request: PlayRequest) {
         <IconButton label="Reload" onClick={() => reload()}>
           <RotateCw aria-hidden className="size-5" />
         </IconButton>
-        <IconButton label="Full screen (F)" onClick={fullscreen}>
-          <Maximize aria-hidden className="size-5" />
-        </IconButton>
+        {/* The player already fills a TV, and full screen would take the remote's keys with it. */}
+        {!tv && (
+          <IconButton label="Full screen (F)" onClick={fullscreen}>
+            <Maximize aria-hidden className="size-5" />
+          </IconButton>
+        )}
       </div>
 
       {(!online || problem) && (
-        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-2">
+        <div role="alert" className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-2 ${tv ? 'pt-16' : ''}`}>
           <p className="min-w-0 flex-1 basis-60 text-sm text-danger">
             {online ? problem : 'You are offline. Playback reloads when the connection returns.'}
           </p>
@@ -321,6 +360,20 @@ function Player(request: PlayRequest) {
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <PlayerFrame key={load.frame} provider={provider} url={load.url} frame={frame} onLoad={onLoad} onEvent={onEvent} />
+
+        {tv && !panel && (
+          <button
+            ref={surface}
+            type="button"
+            aria-label="Player: OK plays or pauses, left and right skip"
+            data-tv-arrows={provider.controls ? 'horizontal' : undefined}
+            onClick={press}
+            onFocus={() => setWatchingFrame(true)}
+            onBlur={() => setWatchingFrame(false)}
+            // The ring would frame the whole video.
+            className="pointer-events-none absolute inset-0 !outline-none"
+          />
+        )}
 
         {/* Never takes a click: if the page's load event is late, the player underneath still works. */}
         <AnimatePresence>

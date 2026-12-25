@@ -94,7 +94,7 @@ export function Hero({ cards }: { cards: Card[] }) {
         </div>
         <p className="mt-3 line-clamp-3 max-w-xl text-[15px] leading-relaxed text-ink-2 sm:text-base">{card.overview}</p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <Button onClick={() => playCard(card)}>
+          <Button data-tv-first onClick={() => playCard(card)}>
             <Play aria-hidden className="size-4 fill-current" />
             Play
           </Button>
@@ -117,7 +117,7 @@ export function Hero({ cards }: { cards: Card[] }) {
       </motion.div>
 
       {cards.length > 1 && (
-        <div className="relative flex items-center justify-end gap-1 pb-1">
+        <div data-tv-skip className="relative flex items-center justify-end gap-1 pb-1">
           <button
             type="button"
             aria-label="Previous featured title"

@@ -75,6 +75,18 @@ export function SettingsPage() {
             ]}
           />
         </SettingsRow>
+        <SettingsRow label="TV mode" hint="For a remote control: larger layout, no glass or animation. Automatic turns it on for TV boxes.">
+          <SegmentedControl
+            label="TV mode"
+            value={settings.tvMode}
+            onChange={(tvMode) => settings.update({ tvMode })}
+            options={[
+              { value: 'auto', label: 'Automatic' },
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+          />
+        </SettingsRow>
         <SettingsRow label="Keep navigation visible" hint="Otherwise it hides after 5 seconds.">
           <Switch label="Keep navigation visible" checked={settings.pinNav} onChange={(pinNav) => settings.update({ pinNav })} />
         </SettingsRow>

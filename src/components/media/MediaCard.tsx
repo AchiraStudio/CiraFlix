@@ -73,6 +73,8 @@ export const MediaCard = memo(function MediaCard({ card, recommended, extra }: P
           type="button"
           aria-label={listed ? `Remove ${card.title} from watchlist` : `Add ${card.title} to watchlist`}
           aria-pressed={listed}
+          // On a remote this is in the card's menu (hold OK).
+          data-tv-skip
           data-tip={listed ? 'In your watchlist' : 'Add to watchlist'}
           onClick={() => toggleMark('watchlist', item)}
           className={`absolute top-3 right-3 inline-flex size-9 items-center justify-center rounded-full bg-black/65 text-white transition-opacity hover:bg-black/85 ${

@@ -128,7 +128,7 @@ function Title({ type, details }: { type: MediaType; details: Details }) {
       </Backdrop>
 
       <div className="mt-5 flex flex-wrap gap-3 max-sm:[&>button:first-child]:w-full">
-        <Button onClick={() => play(request)}>
+        <Button data-tv-first onClick={() => play(request)}>
           <Play aria-hidden className="size-4 fill-current" />
           {resume ? `Resume${episodeLabel} at ${clock(resume)}` : `${started ? 'Continue' : 'Play'}${episodeLabel}`}
         </Button>

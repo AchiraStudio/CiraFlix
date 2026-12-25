@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from 'react'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { setNativeTheme } from '../platform'
 import { resolveTheme } from './schema'
+import { useTvMode } from '../tv/mode'
 import { useSettings } from './store'
 
 /** Mirrors the appearance settings onto <html>, where the CSS tokens read them. */
@@ -12,8 +13,10 @@ export function useAppearance() {
   const glass = useSettings((s) => s.glass)
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
   const systemReduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const tv = useTvMode()
   const resolved = resolveTheme(theme, systemDark)
-  const reduced = motion === 'reduced' || (motion === 'system' && systemReduced)
+  // A TV box cannot afford blur or motion, whatever was chosen on the sliders.
+  const reduced = tv || motion === 'reduced' || (motion === 'system' && systemReduced)
 
   useLayoutEffect(() => {
     const root = document.documentElement
@@ -30,8 +33,8 @@ export function useAppearance() {
   useLayoutEffect(() => {
     const root = document.documentElement
     root.dataset.motion = reduced ? 'reduced' : 'full'
-    root.style.setProperty('--glass', String(glass / 100))
-  }, [reduced, glass])
+    root.style.setProperty('--glass', String(tv ? 0 : glass / 100))
+  }, [reduced, glass, tv])
 
   useEffect(() => {
     setNativeTheme(theme)

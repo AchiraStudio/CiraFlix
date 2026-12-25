@@ -5,12 +5,16 @@ import { useAccount } from '../../account/store'
 import { DESTINATIONS } from '../../app/destinations'
 import { Avatar } from '../../features/account/shared'
 import { useSettings } from '../../settings/store'
+import { useTvMode } from '../../tv/mode'
 import { useAutoHideNav } from './useAutoHideNav'
 import { useTabNavigation } from './useTabNavigation'
 
 export function FloatingNav() {
   const { pathname } = useLocation()
-  const pinned = useSettings((s) => s.pinNav)
+  const pinSetting = useSettings((s) => s.pinNav)
+  const tv = useTvMode()
+  // A remote has no swipe to bring a hidden bar back.
+  const pinned = pinSetting || tv
   const goTo = useTabNavigation()
   const account = useAccount((s) => s.status)
   const reduced = useReducedMotionConfig()

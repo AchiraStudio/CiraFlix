@@ -150,6 +150,13 @@ export function setAdBlocking(enabled: boolean): void {
   invoke('set_ad_blocking', { enabled }).catch(report('change ad blocking'))
 }
 
+/** A real touch at a point of the page, which also reaches inside the player. Android only. */
+export function tapPlayer(x: number, y: number): Promise<void> {
+  if (!hasNativeShell || !isAndroid) return Promise.resolve()
+  const scale = window.devicePixelRatio
+  return invoke<void>('player_tap', { x: x * scale, y: y * scale }).catch(report('tap the player'))
+}
+
 /** Makes the desktop window follow the player into and out of full screen. */
 export function setWindowFullscreen(fullscreen: boolean): void {
   if (!hasTitleBar) return
